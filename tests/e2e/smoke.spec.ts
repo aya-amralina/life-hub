@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test'
 import { supabaseConfigured, testUser } from '../testUser'
-import { tab } from './helpers'
 
 // Signs in only as the dedicated test user (LIFEHUB_TEST_*), never as the real account.
 const user = testUser()
@@ -30,7 +29,7 @@ test('wrong password shows a calm error', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveText('Неверная почта или пароль.')
 })
 
-test('e-mail + password → «Сегодня»', async ({ page }) => {
+test('e-mail + password → дедлайны', async ({ page }) => {
   test.skip(!live || !user, NEEDS)
 
   await page.goto('/login')
@@ -38,10 +37,6 @@ test('e-mail + password → «Сегодня»', async ({ page }) => {
   await page.getByLabel('Пароль').fill(user!.password)
   await page.getByRole('button', { name: 'Войти', exact: true }).click()
 
-  await expect(page.getByRole('navigation', { name: 'Разделы' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Дедлайны', level: 1 })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Настройки' })).toBeVisible()
-  await expect(page.getByText(/Горит|Ничего не горит/).first()).toBeVisible()
-
-  await tab(page, 'Работа')
-  await expect(page.getByRole('heading', { name: 'Работа' })).toBeVisible()
 })

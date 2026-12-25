@@ -46,7 +46,7 @@ export type FullItem = Tables<'items'>
 
 export const itemKeys = { all: ['items'] as const, one: (id: string) => ['items', 'one', id] as const }
 
-/** All items — every sphere screen derives its view from this one cache. */
+/** All items — the tracker derives its view from this one cache. */
 export function useItems() {
   return useQuery({
     queryKey: itemKeys.all,
@@ -102,21 +102,17 @@ export function useUpdateItem() {
       qc.setQueryData<Item[]>(itemKeys.all, (old) =>
         old?.map((i) => (i.id === id ? ({ ...i, ...patch, updated_at: new Date().toISOString() } as Item) : i)),
       )
-      return { prev }
+      // the open card's own copy too: reopened right after saving it must not show (and save back) the old values
+      const prevOne = qc.getQueryData<FullItem | null>(itemKeys.one(id))
+      if (prevOne) qc.setQueryData<FullItem>(itemKeys.one(id), { ...prevOne, ...patch } as FullItem)
+      return { prev, prevOne }
     },
-    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(itemKeys.all, ctx.prev),
+    onError: (_e, { id }, ctx) => {
+      if (ctx?.prev) qc.setQueryData(itemKeys.all, ctx.prev)
+      if (ctx?.prevOne) qc.setQueryData(itemKeys.one(id), ctx.prevOne)
+    },
     onSettled: () => qc.invalidateQueries({ queryKey: itemKeys.all }),
   })
-}
-
-/** Check / uncheck. */
-export function useToggleItem() {
-  const update = useUpdateItem()
-  return {
-    ...update,
-    mutate: ({ id, done }: { id: string; done: boolean }) =>
-      update.mutate({ id, patch: { done_at: done ? new Date().toISOString() : null } }),
-  }
 }
 
 /** The whole row for the item card (notes, links). */
@@ -144,29 +140,6 @@ export function useDeleteItem() {
       await qc.cancelQueries({ queryKey: itemKeys.all })
       qc.setQueryData<Item[]>(itemKeys.all, (old) => old?.filter((i) => i.id !== id))
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: itemKeys.all }),
-  })
-}
-
-/** Several patches at once (rollover, moving a group, bulk actions of the table) — through the offline queue, in order. */
-export async function patchItems(patches: readonly { id: string; patch: TablesUpdate<'items'> }[]) {
-  for (const { id, patch } of patches) await write({ table: 'items', action: 'update', id, values: patch })
-}
-
-/** Optimistic: the whole batch shows at once and rolls back together on a server error. */
-export function usePatchItems() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: patchItems,
-    onMutate: async (patches) => {
-      await qc.cancelQueries({ queryKey: itemKeys.all })
-      const prev = qc.getQueryData<Item[]>(itemKeys.all)
-      const byId = new Map(patches.map((p) => [p.id, p.patch]))
-      const now = new Date().toISOString()
-      qc.setQueryData<Item[]>(itemKeys.all, (old) => old?.map((i) => (byId.has(i.id) ? ({ ...i, ...byId.get(i.id), updated_at: now } as Item) : i)))
-      return { prev }
-    },
-    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(itemKeys.all, ctx.prev),
     onSettled: () => qc.invalidateQueries({ queryKey: itemKeys.all }),
   })
 }

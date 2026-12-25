@@ -1,6 +1,6 @@
 # Life Hub — правила проекта
 
-Личное PWA, заменяет четыре Excel-трекера (деньги, работа Localiser, учёба WiSe 26/27, тело/глоу-ап). Пользователь один (плюс отдельный тестовый пользователь только для автотестов).
+Личное PWA — трекер дедлайнов: задачи по работе (Localiser) и настоящие дедлайны и важные задачи учёбы (WiSe 26/27). До 25.12.2026 в нём были ещё деньги, тело и план учёбы: экраны убраны, данные в базе остались. Пользователь один (плюс отдельный тестовый пользователь только для автотестов).
 Главный документ — `docs/SPEC.md`. План и прогресс — `docs/PLAN.md`. Дизайн — выжимка `docs/DESIGN.md`; исходники в `design/` (не в git, только справка).
 
 ## Источники правды
@@ -14,8 +14,8 @@
 - Supabase (`@supabase/supabase-js`), TanStack Query v5.
 - vite-plugin-pwa (Workbox), офлайн-очередь мутаций в IndexedDB.
 - date-fns (неделя Пн–Вс, `weekStartsOn: 1`), часовой пояс Europe/Berlin через `Intl` (без доп. пакетов).
-- Recharts, lucide-react (stroke 1.75).
-- Vitest (бизнес-правила — обязательно), Playwright (дымовой: вход + «Сегодня»).
+- lucide-react (stroke 1.75).
+- Vitest (бизнес-правила — обязательно), Playwright (список дедлайнов на подставном сервере `tests/e2e/mockBackend.ts`; дымовой вход — под тестовым пользователем).
 - Импорт: Python 3 + openpyxl, запись в Supabase через REST (stdlib `urllib`), только локально.
 - Node ≥ 22 (`.nvmrc` = 24). Хостинг: Vercel Hobby, автодеплой из `main`.
 
@@ -25,7 +25,7 @@ npm run dev            # http://localhost:5173
 npm run build          # tsc -b && vite build
 npm run lint           # eslint
 npm test               # vitest run (unit, без сети)
-npm run test:e2e       # playwright; входит только под тестовым пользователем (LIFEHUB_TEST_EMAIL, LIFEHUB_TEST_PASSWORD)
+npm run test:e2e       # playwright; без ключей идёт на подставном сервере, живой вход — только под тестовым пользователем (LIFEHUB_TEST_EMAIL, LIFEHUB_TEST_PASSWORD)
 npm run test:integration # живые тесты против Supabase под тестовым пользователем (ключи, права, RLS, изоляция), нужен .env.local
 npm run test:import    # раздел 6 SPEC: контрольные числа Excel против архива (бэкап 12.11), форма операций в базе; нужны SUPABASE_SECRET_KEY и data/archive
 npm run check:keys     # Python: формат ключей, доступ secret/publishable, регистрация выключена
@@ -40,20 +40,22 @@ python3 -m unittest discover scripts/import  # тесты парсеров им�
 ## Структура
 ```
 src/
-  main.tsx, App.tsx          # вход, роутер
+  main.tsx, App.tsx          # вход, роутер: /, /item/:id, /settings, /settings/hidden
   app/                       # провайдеры: QueryClient, auth, тема, офлайн-очередь
-  components/ui/             # компоненты дизайн-системы (Button, Chip, Card, SegmentedTabs,
-                             #   CheckItem, ProgressBar, HabitButton, Scale, StatusBadge,
-                             #   TabBar, Fab, BottomSheet, Toast, Skeleton, EmptyState, OfflinePill)
-  components/layout/         # AppShell (таб-бар + «+»), ScreenHeader
-  features/<sphere>/         # today | money | work | study | body | review | settings | auth
-    *Screen.tsx, components, api.ts (хуки TanStack Query)
+  components/ui/             # компоненты дизайн-системы (Button, Chip, Card, SegmentedTabs, CheckItem,
+                             #   GroupHeader, MetaChip, StatusBadge, DateChoice, Fab, BottomSheet, Switch …)
+  components/layout/         # AppShell (вход, офлайн-пилюля), ScreenHeader
+  features/tracker/          # список дедлайнов, форма «+», «Скрыто из учёбы»
+  features/items/            # карточка, api.ts (хуки TanStack Query), новые пункты
+  features/settings, auth/
   lib/
     supabase.ts              # клиент (только publishable key)
     db/types.ts              # сгенерированные типы
-    rules/*.ts (+ .test.ts)  # бизнес-правила раздела 4 — чистые функции
-    dates.ts, format.ts      # Берлин «сегодня», недели, форматы «32,50 €», «10.12», «Пн»
-    constants.ts             # справочники (статусы, типы, Bereich, категории, счета)
+    rules/tracker.ts         # правила 42–43: что показываем и в каком порядке
+    rules/*.ts (+ .test.ts)  # остальные правила раздела 4 — чистые функции; деньги, тело и план учёбы — без экранов
+                             #   (нужны проверкам архива и на случай возврата)
+    dates.ts, format.ts      # Берлин «сегодня», недели, форматы «10.12», «Пн»
+    constants.ts             # справочники (статусы, типы, Bereich …)
   styles/index.css           # токены (CSS-переменные светлая/тёмная) + @theme Tailwind
 supabase/migrations/         # схема — только миграциями
 scripts/import/              # Python-импорт из data/*.xlsx + unittest
@@ -190,3 +192,4 @@ GitHub (приватный `life-hub`, `main` = прод) → Vercel Hobby (пр
 - 2026-11-20: деньги, фаза 4 — главный вид «Денег» = «Сейчас»: `FreeUntilHero` (одно число + «как посчитано»), неделя одним блоком (переключатель внутри карточки, категории строками без полос, без лимита — только сумма), «До дня денег» (`planPeriods`, только текущая неделя), траты недели — 5 и «Все · N». На «Сегодня» — прежняя `FreeUntilRow` со ссылкой.
 - 2026-11-20: деньги, фаза 5 — вкладки «Сейчас · План · Счета» (`RouteTabs`, `moneyTab()` в e2e); «Ещё» — Месяц (операции и прогноз, не удалён: единственный список всех операций), Регулярные, Заметки. `EnvelopesTab` и `WishlistTab` удалены: копилки и долги — `SavingsDebts.tsx` на «Счетах», хотелки — «Когда-нибудь» в «Плане» («Подумать 48 часов» в форме плана). `/money/envelopes` → «Счета», `/money/wishes` → «План». Данные не менялись.
 - 2026-11-20: деньги, фаза 6 — «День денег» (`/money/payday`, `PaydayTab`, `rules/payday.ts`): вход из «Пришло?» про зарплату и из «Плана». «Подтвердить» — зарплата (сумма, день прихода — начало периода) и лимиты недель после текущей до конца периода, по категориям в долях последней недели с лимитами (целые евро; без долей — только зарплата). «Осталось с прошлого периода» — отдельной строкой, до дня денег = «Свободно до …». «Вернуть» в тосте возвращает только зарплату.
+- 2026-12-25: пересборка в трекер дедлайнов (решение Аи; SPEC «Трекер дедлайнов», правила 42–43). Один экран «Дедлайны» с фильтром «Все / Работа / Учёба» (`?show=`), таб-бара нет; карточка, «+», настройки. Экраны денег, тела, журнала, обзора, календаря, привычек и плана учёбы, их e2e и Recharts удалены (вернуть — из git); таблицы, миграции, бэкап и `lib/rules` не тронуты, миграции нет. Учёба: `items.is_fixed` теперь — «показывать в дедлайнах» (true / false — выбор на карточке, null — по правилу 42). Автоперенос гибких пунктов (`useRollover`) выключен: скрытые пункты в фоне не меняются. Тост с «Вернуть» у строки, которая сразу уходит из своего раздела, — через `mutateAsync().then`: `onSuccess` у `mutate` после размонтирования не вызывается. Записи журнала выше про убранные экраны — история.

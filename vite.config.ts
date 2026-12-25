@@ -39,7 +39,7 @@ export default defineConfig(({ mode }) => {
         manifest: {
           name: 'Life Hub',
           short_name: 'Life Hub',
-          description: 'Деньги, работа, учёба и тело — в одном месте',
+          description: 'Дедлайны по работе и учёбе — в одном месте',
           lang: 'ru',
           start_url: '/',
           scope: '/',

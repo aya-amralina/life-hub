@@ -14,7 +14,7 @@ export function newItem(sphere: Sphere, title: string, due: string | null): Tabl
 
 const clean = (s: string | null | undefined) => (s?.trim() ? s.trim() : null)
 
-/** «+» on Работа: a task with Typ, Bereich, Prio and Fällig; the rest of the card is filled later. */
+/** «+» · Работа: a task with Typ, Bereich, Prio and Fällig; the rest of the card is filled later. */
 export function newWorkTask(f: {
   title: string
   type?: string | null
@@ -34,28 +34,7 @@ export function newWorkTask(f: {
   }
 }
 
-/** «+» on Учёба: subject, type, hours and the week it is planned in; a deadline gives «готово к» (rule 6). */
-export function newStudyItem(f: {
-  title: string
-  area?: string | null
-  type?: string | null
-  hours?: number | null
-  weekId: string | null
-  due?: ISODate | null
-}): TablesInsert<'items'> {
-  return {
-    ...newItem('study', f.title.trim(), f.due ?? null),
-    area: f.area ?? null,
-    type: f.type ?? null,
-    hours_est: f.hours ? f.hours : null,
-    week_id: f.weekId,
-  }
-}
-
-/** «+» on Тело: a task to do by a date, or a visit on a day (optionally at a time). */
-export function newBodyItem(f: { title: string; kind: 'task' | 'visit'; date: ISODate | null; time?: string | null }): TablesInsert<'items'> {
-  if (f.kind === 'visit' && f.date) {
-    return { ...newItem('body', f.title.trim(), null), happens_on: f.date, happens_time: f.time ?? null }
-  }
-  return newItem('body', f.title.trim(), f.date)
+/** «+» · Учёба: a deadline or an important task. `is_fixed` keeps it in the list even without a date (rule 42). */
+export function newStudyDeadline(f: { title: string; area?: string | null; type?: string | null; due?: ISODate | null }): TablesInsert<'items'> {
+  return { ...newItem('study', f.title.trim(), f.due ?? null), area: clean(f.area), type: f.type ?? null, is_fixed: true }
 }
