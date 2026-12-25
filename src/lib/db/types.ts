@@ -860,6 +860,7 @@ export type Database = {
           sphere: string
           starts_on: string | null
           status: string | null
+          status_since: string | null
           step: string | null
           synergy: string | null
           title: string
@@ -897,6 +898,7 @@ export type Database = {
           sphere: string
           starts_on?: string | null
           status?: string | null
+          status_since?: string | null
           step?: string | null
           synergy?: string | null
           title: string
@@ -934,6 +936,7 @@ export type Database = {
           sphere?: string
           starts_on?: string | null
           status?: string | null
+          status_since?: string | null
           step?: string | null
           synergy?: string | null
           title?: string

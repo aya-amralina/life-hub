@@ -11,9 +11,9 @@ const blank: Row = {
 
 /**
  * A stand-in for Supabase inside the browser page: every auth and REST request is answered here, nothing reaches a
- * real project. Needs no keys and no test user, so these specs run anywhere.
+ * real project. `statusSince: false` — a base where migration 0026 is not applied yet. Needs no keys and no test user, so these specs run anywhere.
  */
-export async function mockBackend(page: Page, items: Row[]) {
+export async function mockBackend(page: Page, items: Row[], { statusSince = true } = {}) {
   const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', role: 'authenticated', email: 'test@example.com', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' }
   const part = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url')
   const exp = Math.floor(Date.now() / 1000) + 86_400
@@ -50,7 +50,12 @@ export async function mockBackend(page: Page, items: Row[]) {
     }
     if (req.method() === 'PATCH') {
       const row = rows.find((r) => r.id === id)
-      if (row) Object.assign(row, req.postDataJSON())
+      if (row) {
+        const patch = req.postDataJSON() as Row
+        // the trigger of 0026: a new status gets its time unless the writer gives one
+        const stamp = statusSince && 'status' in patch && patch.status !== row.status ? { status_since: new Date().toISOString() } : {}
+        Object.assign(row, stamp, patch)
+      }
       return route.fulfill({ status: 200, json: row ? [row] : [] })
     }
     if (req.method() === 'DELETE') {
@@ -59,6 +64,9 @@ export async function mockBackend(page: Page, items: Row[]) {
       return route.fulfill({ status: 204 })
     }
     if (id) return route.fulfill({ json: rows.filter((r) => r.id === id) })
+    if (!statusSince && url.searchParams.get('select')?.includes('status_since')) {
+      return route.fulfill({ status: 400, json: { code: '42703', message: 'column items.status_since does not exist', details: null, hint: null } })
+    }
     // the app reads page by page until an empty one
     const from = Number(url.searchParams.get('offset') ?? 0)
     return route.fulfill({ json: rows.slice(from, from + Number(url.searchParams.get('limit') ?? 1000)) })

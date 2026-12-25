@@ -10,7 +10,7 @@ import { SegmentedTabs } from '@/components/ui/SegmentedTabs'
 import { useItems } from '@/features/items/api'
 import { InstallHint } from '@/features/settings/InstallHint'
 import { formatLongDate, todayBerlin, weekdayShort } from '@/lib/dates'
-import { trackerSections, type SectionKey, type TrackerFilter } from '@/lib/rules/tracker'
+import { OPEN_WORK_STATUSES, trackerSections, workSections, type SectionKey, type TrackerFilter } from '@/lib/rules/tracker'
 import { AddForm } from './AddForm'
 import { TrackerRow } from './TrackerRow'
 
@@ -20,7 +20,11 @@ const FILTERS = [
   { value: 'study', label: 'Учёба' },
 ] as const
 
-const TITLE: Record<SectionKey, string> = {
+const isStatus = (key: SectionKey) => (OPEN_WORK_STATUSES as readonly string[]).includes(key)
+
+/** Sections of the status view are named by the status itself. */
+const TITLE: Partial<Record<SectionKey, string>> = {
+  soon: 'Скоро дедлайн',
   late: 'Срок прошёл',
   today: 'Сегодня',
   week: 'Ближайшие 7 дней',
@@ -30,7 +34,7 @@ const TITLE: Record<SectionKey, string> = {
   done: 'Сделано за неделю',
 }
 
-/** The app: one list of work tasks and study deadlines, nearest first. The filter lives in the address. */
+/** The app: one list of work tasks and study deadlines, nearest first; «Работа» goes by status (rule 44). The filter lives in the address. */
 export function TrackerScreen() {
   const today = todayBerlin()
   const items = useItems()
@@ -42,7 +46,7 @@ export function TrackerScreen() {
 
   // long tails start folded; without a date is open where one area is on screen
   const isOpen = (key: SectionKey) => {
-    const folded = key === 'old' || key === 'done' || (key === 'undated' && filter === 'all')
+    const folded = key === 'old' || key === 'done' || key === 'Geparkt' || (key === 'undated' && filter === 'all')
     return toggled.includes(`${filter}:${key}`) ? folded : !folded
   }
   const toggle = (key: SectionKey) => {
@@ -50,8 +54,8 @@ export function TrackerScreen() {
     setToggled(toggled.includes(k) ? toggled.filter((x) => x !== k) : [...toggled, k])
   }
 
-  const sections = trackerSections(items.data ?? [], filter, today)
-  const nothingDated = !sections.some((s) => s.key === 'late' || s.key === 'today' || s.key === 'week' || s.key === 'later')
+  const sections = filter === 'work' ? workSections(items.data ?? [], today) : trackerSections(items.data ?? [], filter, today)
+  const nothingDated = filter === 'work' ? sections.length === 0 : !sections.some((s) => s.key === 'late' || s.key === 'today' || s.key === 'week' || s.key === 'later')
 
   return (
     <>
@@ -75,11 +79,11 @@ export function TrackerScreen() {
         <EmptyState title="Не удалось загрузить">Проверь сеть — данные подтянутся сами.</EmptyState>
       ) : (
         <>
-          {nothingDated && <EmptyState title="Сроков впереди нет">Новый дедлайн — через «+».</EmptyState>}
+          {nothingDated && <EmptyState title={filter === 'work' ? 'Рабочих задач нет' : 'Сроков впереди нет'}>Новый дедлайн — через «+».</EmptyState>}
           {sections.map((s) => (
-            <section key={s.key} aria-label={TITLE[s.key]} className="flex flex-col gap-2">
-              <GroupHeader title={TITLE[s.key]} count={s.items.length} open={isOpen(s.key)} onToggle={() => toggle(s.key)} />
-              {isOpen(s.key) && s.items.map((i) => <TrackerRow key={i.id} item={i} today={today} />)}
+            <section key={s.key} aria-label={TITLE[s.key] ?? s.key} className="flex flex-col gap-2">
+              <GroupHeader title={TITLE[s.key] ?? s.key} lang={isStatus(s.key) ? 'de' : undefined} count={s.items.length} open={isOpen(s.key)} onToggle={() => toggle(s.key)} />
+              {isOpen(s.key) && s.items.map((i) => <TrackerRow key={i.id} item={i} today={today} showStatus={!isStatus(s.key)} />)}
             </section>
           ))}
         </>

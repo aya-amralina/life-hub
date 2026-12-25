@@ -15,7 +15,7 @@ test('только работа и настоящие дедлайны учёб�
   for (const hidden of ['Vorlesung 11 ansehen', 'Kapitel 4 wiederholen', 'Miete prüfen', 'Zahnarzt', 'Paket abholen']) await expect(page.getByText(hidden)).toHaveCount(0)
 
   await page.getByRole('tab', { name: 'Работа' }).click()
-  await expect(section(page, 'Без срока').getByRole('checkbox')).toHaveCount(2)
+  await expect(page.getByRole('region')).toHaveCount(4)
   await expect(box(page, 'Übungsblatt 9 abgeben')).toHaveCount(0)
   await page.goto('/money')
   await expect(page.getByRole('heading', { name: 'Дедлайны', level: 1 })).toBeVisible()
@@ -51,7 +51,7 @@ test('карточка: срок и статус; снова открытая п
   await expect(section(page, 'Сегодня').getByRole('checkbox', { name: 'Login-Fehler beheben' })).toBeVisible()
   expect(rows[1]).toMatchObject({ due_date: berlinDate(0), status: 'Im Review', done_at: null, type: 'Bug' })
   await page.getByText('Login-Fehler beheben').click()
-  await expect(page.getByRole('button', { name: 'Im Review' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Im Review', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('скрытое из учёбы можно вернуть, а лишнее — скрыть', async ({ page }) => {
@@ -70,7 +70,46 @@ test('скрытое из учёбы можно вернуть, а лишнее 
   await page.getByRole('button', { name: 'Сохранить' }).click()
   await expect(page.getByRole('heading', { name: 'Дедлайны', level: 1 })).toBeVisible()
   await expect(box(page, 'Übungsblatt 9 abgeben')).toHaveCount(0)
-  expect(rows[4]).toMatchObject({ is_fixed: false, due_date: berlinDate(3) })
+  expect(rows[6]).toMatchObject({ is_fixed: false, due_date: berlinDate(3) })
+})
+
+const titles = (page: Page, name: string) => section(page, name).getByRole('checkbox').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+
+test('работа по статусам: сначала скорые дедлайны, в ревью — кто дольше ждёт; статус меняется из списка', async ({ page }) => {
+  const rows = await mockBackend(page, SAMPLE())
+  await mockLogin(page)
+  await page.getByRole('tab', { name: 'Работа' }).click()
+  await expect(section(page, 'Im Review')).toBeVisible()
+  expect(await page.getByRole('region').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual(['Скоро дедлайн', 'Im Review', 'Offen', 'Wartet auf Antwort'])
+  expect(await titles(page, 'Скоро дедлайн')).toEqual(['Login-Fehler beheben', 'Release Notes abgeben'])
+  expect(await titles(page, 'Im Review')).toEqual(['PR Secret-Logging', 'PR Marktplatz-Filter'])
+  await expect(section(page, 'Im Review').getByText('в ревью 9 дней')).toBeVisible()
+
+  // Offen → Im Review: the freshest goes last
+  await page.getByRole('button', { name: 'Статус: Offen. Startseite überarbeiten' }).click()
+  await page.getByRole('dialog', { name: 'Статус' }).getByRole('button', { name: 'Im Review' }).click()
+  await expect(section(page, 'Offen')).toHaveCount(0)
+  await expect.poll(() => titles(page, 'Im Review')).toEqual(['PR Secret-Logging', 'PR Marktplatz-Filter', 'Startseite überarbeiten'])
+  await page.getByRole('button', { name: 'Вернуть' }).click()
+  await expect(section(page, 'Offen').getByRole('checkbox', { name: 'Startseite überarbeiten' })).toBeVisible()
+
+  // a slip and «Вернуть»: the task keeps its place in the queue
+  const since = rows.find((r) => r.title === 'PR Secret-Logging')!.status_since
+  await box(page, 'PR Secret-Logging').click()
+  await expect(page.getByText('Готово', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Вернуть' }).click()
+  await expect.poll(() => titles(page, 'Im Review')).toEqual(['PR Secret-Logging', 'PR Marktplatz-Filter'])
+  await expect.poll(() => rows.find((r) => r.title === 'PR Secret-Logging')).toMatchObject({ status: 'Im Review', status_since: since })
+})
+
+test('база без status_since: список работает, порядок в ревью — по последней правке', async ({ page }) => {
+  const old = SAMPLE().map((r) => ({ ...r, status_since: undefined, updated_at: r.title === 'PR Marktplatz-Filter' ? '2026-11-20T10:00:00Z' : '2026-12-01T10:00:00Z' }))
+  await mockBackend(page, old, { statusSince: false })
+  await mockLogin(page)
+  await page.getByRole('tab', { name: 'Работа' }).click()
+  await expect(section(page, 'Im Review')).toBeVisible()
+  expect(await titles(page, 'Im Review')).toEqual(['PR Marktplatz-Filter', 'PR Secret-Logging'])
+  await expect(page.getByText(/^в ревью/)).toHaveCount(0)
 })
 
 test('снять задачу и вернуть её', async ({ page }) => {

@@ -17,6 +17,7 @@ import { isItemOpen } from '@/lib/rules/items'
 import { readyBy } from '@/lib/rules/study'
 import { isTrackedStudy } from '@/lib/rules/tracker'
 import { useDeleteItem, useItem, useUpdateItem, type FullItem } from './api'
+import { restorePatch } from './donePatch'
 import { statusPatch } from './statusPatch'
 
 const multiline = 'min-h-12 w-full rounded-xl border border-line2 bg-card px-4 py-3 text-base text-ink outline-none focus:border-ink2'
@@ -98,7 +99,7 @@ function ItemForm({ item, sphere }: { item: FullItem; sphere: 'work' | 'study' }
   }
 
   const cancel = () => {
-    const before = { status: item.status, done_at: item.done_at }
+    const before = restorePatch(item)
     // a promise, not mutate's onSuccess: the card closes at once, and callbacks of an unmounted card do not run
     update.mutateAsync({ id: item.id, patch: { status: CANCEL_STATUS[sphere], done_at: null } }).then(
       () => toast({ text: 'Снято', actionLabel: 'Вернуть', onAction: () => update.mutate({ id: item.id, patch: before }) }),

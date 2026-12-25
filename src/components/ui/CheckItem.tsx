@@ -15,6 +15,7 @@ export function CheckItem({
   lang,
   onToggle,
   onOpen,
+  trailing,
 }: {
   title: string
   meta?: ReactNode
@@ -24,10 +25,12 @@ export function CheckItem({
   lang?: string
   onToggle?: () => void
   onOpen?: () => void
+  /** a 44px action at the right edge */
+  trailing?: ReactNode
 }) {
   const muted = checked || disabled
   return (
-    <div className="flex items-start gap-1 rounded-xl border border-line bg-card py-2 pr-4 pl-1 has-[button:active]:bg-sub">
+    <div className={cn('flex items-start gap-1 rounded-xl border border-line bg-card py-2 pl-1 has-[button:active]:bg-sub', trailing ? 'pr-1' : 'pr-4')}>
       <button
         type="button"
         role="checkbox"
@@ -61,6 +64,7 @@ export function CheckItem({
           </div>
         )}
       </div>
+      {trailing}
     </div>
   )
 }
