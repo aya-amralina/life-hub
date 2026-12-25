@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { hiddenStudy, isTracked, isTrackedStudy, trackerChip, trackerSections, type TrackerItem } from './tracker'
+import { hiddenStudy, isTracked, isTrackedStudy, reviewChip, trackerChip, trackerSections, workSections, type TrackerItem } from './tracker'
 
 const TODAY = '2026-12-25'
 let n = 0
 const item = (p: Partial<TrackerItem>): TrackerItem => ({
   id: `i${++n}`, sphere: 'work', title: 'X', type: null, area: null, priority: null, status: null, source_id: null, data_status: null,
-  is_fixed: null, done_at: null, due_date: null, ready_by: null, due_time: null, starts_on: null, happens_on: null, happens_time: null, sort_order: 0, ...p,
+  is_fixed: null, done_at: null, due_date: null, ready_by: null, due_time: null, starts_on: null, happens_on: null, happens_time: null, sort_order: 0, updated_at: '2026-12-20T10:00:00Z', ...p,
 })
 const study = (p: Partial<TrackerItem>) => item({ sphere: 'study', source_id: 'study:x', status: 'открыто', ...p })
 const keys = (items: TrackerItem[], filter: 'all' | 'work' | 'study' = 'all') => trackerSections(items, filter, TODAY).map((s) => [s.key, s.items.map((i) => i.title)])
@@ -96,5 +96,54 @@ describe('date chip', () => {
     expect(trackerChip(item({ happens_on: '2026-12-24' }), TODAY)?.kind).toBe('clock')
     expect(trackerChip(item({}), TODAY)).toBeNull()
     expect(trackerChip(item({ starts_on: '2027-01-04' }), TODAY)).toEqual({ kind: 'from', text: 'с Пн 4.01' })
+  })
+})
+
+describe('rule 44: work by status', () => {
+  const by = (items: TrackerItem[]) => workSections(items, TODAY).map((s) => [s.key, s.items.map((i) => i.title)])
+  it('near and missed deadlines first whatever the status, then the statuses in order', () => {
+    expect(
+      by([
+        item({ title: 'parked', status: 'Geparkt' }),
+        item({ title: 'blocked', status: 'Blockiert' }),
+        item({ title: 'waiting', status: 'Wartet auf Antwort' }),
+        item({ title: 'open', status: 'Offen' }),
+        item({ title: 'no status' , sort_order: 1 }),
+        item({ title: 'review', status: 'Im Review' }),
+        item({ title: 'wip', status: 'In Arbeit', due_date: '2027-01-02' }),
+        item({ title: 'soon', status: 'Im Review', due_date: '2027-01-01' }),
+        item({ title: 'missed', status: 'Offen', due_date: '2026-11-01' }),
+        item({ title: 'dropped', status: 'Verworfen', due_date: TODAY }),
+        item({ title: 'done', status: 'Erledigt', done_at: '2026-12-24T12:00:00Z' }),
+        study({ title: 'study', type: 'HA', due_date: TODAY }),
+      ]),
+    ).toEqual([
+      ['soon', ['missed', 'soon']], ['In Arbeit', ['wip']], ['Im Review', ['review']], ['Offen', ['open', 'no status']],
+      ['Wartet auf Antwort', ['waiting']], ['Blockiert', ['blocked']], ['Geparkt', ['parked']], ['done', ['done']],
+    ])
+  })
+  it('inside a status: nearest deadline first, without one last by priority', () => {
+    expect(
+      by([
+        item({ title: 'low', status: 'Offen', priority: 'Niedrig' }), item({ title: 'high', status: 'Offen', priority: 'Hoch' }),
+        item({ title: 'feb', status: 'Offen', due_date: '2027-02-01' }), item({ title: 'jan', status: 'Offen', due_date: '2027-01-10' }),
+      ]),
+    ).toEqual([['Offen', ['jan', 'feb', 'high', 'low']]])
+  })
+  it('in review: the longest there first, deadline aside; the last change stands in for a missing date', () => {
+    const r = (title: string, p: Partial<TrackerItem>) => item({ title, status: 'Im Review', ...p })
+    expect(
+      by([
+        r('new', { status_since: '2026-12-24T10:00:00+00:00', due_date: '2027-01-05' }),
+        r('guess', { updated_at: '2026-12-15T10:00:00Z' }),
+        r('oldest', { status_since: '2026-12-10T10:00:00+00:00', updated_at: '2026-12-25T00:00:00Z' }),
+      ]),
+    ).toEqual([['Im Review', ['oldest', 'guess', 'new']]])
+  })
+  it('the review chip counts days only from a recorded date', () => {
+    expect(reviewChip(item({ status: 'Im Review', status_since: '2026-12-20T10:00:00Z' }), TODAY)?.text).toBe('в ревью 5 дней')
+    expect(reviewChip(item({ status: 'Im Review', status_since: `${TODAY}T06:00:00Z` }), TODAY)?.text).toBe('в ревью с сегодня')
+    expect(reviewChip(item({ status: 'Im Review' }), TODAY)).toBeNull()
+    expect(reviewChip(item({ status: 'Offen', status_since: '2026-12-20T10:00:00Z' }), TODAY)).toBeNull()
   })
 })

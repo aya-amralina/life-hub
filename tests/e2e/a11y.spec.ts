@@ -10,6 +10,7 @@ test.setTimeout(120_000)
 const SCREENS: { name: string; go: (p: Page) => Promise<void> }[] = [
   { name: 'Дедлайны', go: async (p) => void (await p.goto('/')) },
   { name: 'Работа', go: async (p) => void (await p.goto('/?show=work')) },
+  { name: 'Статус', go: async (p) => (await p.goto('/?show=work'), await p.getByRole('button', { name: /^Статус: Offen/ }).first().click()) },
   { name: '«+» · работа', go: async (p) => (await p.goto('/'), await p.getByRole('button', { name: 'Добавить', exact: true }).click()) },
   { name: '«+» · учёба', go: async (p) => (await p.goto('/?show=study'), await p.getByRole('button', { name: 'Добавить', exact: true }).click()) },
   { name: 'Карточка · работа', go: async (p) => (await p.goto('/'), await p.getByText('Release Notes abgeben').click()) },

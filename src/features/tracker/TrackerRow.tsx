@@ -1,18 +1,25 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useToast } from '@/app/toastContext'
 import { CheckItem } from '@/components/ui/CheckItem'
 import { MetaChips } from '@/components/ui/MetaChip'
-import { StatusBadge } from '@/components/ui/StatusBadge'
+import { StatusBadge, StatusMark } from '@/components/ui/StatusBadge'
 import { Swipeable } from '@/components/ui/Swipeable'
-import { donePatch, reopenPatch } from '@/features/items/donePatch'
+import { donePatch, reopenPatch, restorePatch } from '@/features/items/donePatch'
+import { statusPatch } from '@/features/items/statusPatch'
 import { useUpdateItem, type Item } from '@/features/items/api'
 import { SPHERE_CLASS, SPHERE_LABEL, type Sphere } from '@/lib/constants'
 import type { ISODate } from '@/lib/dates'
 import { isItemDone } from '@/lib/rules/items'
-import { trackerChip } from '@/lib/rules/tracker'
+import { reviewChip, trackerChip } from '@/lib/rules/tracker'
+import { StatusSheet } from './StatusSheet'
 
-/** One deadline: checkbox, title, where it belongs and its date. Tap opens the card, swipe right — done. */
-export function TrackerRow({ item, today }: { item: Item; today: ISODate }) {
+/**
+ * One deadline: checkbox, title, where it belongs and its date. Tap opens the card, swipe right — done; the mark on the
+ * right of a work task changes its status. `showStatus` is off where the section already names it.
+ */
+export function TrackerRow({ item, today, showStatus = true }: { item: Item; today: ISODate; showStatus?: boolean }) {
+  const [picking, setPicking] = useState(false)
   const navigate = useNavigate()
   const update = useUpdateItem()
   const toast = useToast()
@@ -20,39 +27,64 @@ export function TrackerRow({ item, today }: { item: Item; today: ISODate }) {
   const done = isItemDone(item)
   const open = () => navigate(`/item/${item.id}`)
 
-  const toggle = () => {
-    if (done) return update.mutate({ id: item.id, patch: reopenPatch(null, sphere) })
-    const before = { status: item.status, done_at: item.done_at }
+  const status = item.status ?? 'Offen'
+
+  const change = (patch: Parameters<typeof update.mutate>[0]['patch'], text: string) => {
+    const before = restorePatch(item)
     // a promise, not mutate's onSuccess: the row leaves its section at once, and callbacks of an unmounted row do not run
-    update.mutateAsync({ id: item.id, patch: donePatch(sphere) }).then(
-      () => toast({ text: 'Готово', actionLabel: 'Вернуть', onAction: () => update.mutate({ id: item.id, patch: before }) }),
+    update.mutateAsync({ id: item.id, patch }).then(
+      () => toast({ text, actionLabel: 'Вернуть', onAction: () => update.mutate({ id: item.id, patch: before }) }),
       () => {}, // useRejectedWrites says it
     )
   }
 
+  const toggle = () => {
+    if (done) return update.mutate({ id: item.id, patch: reopenPatch(null, sphere) })
+    change(donePatch(sphere), 'Готово')
+  }
+
+  const pick = (next: string) => {
+    setPicking(false)
+    if (next !== status) change(statusPatch(next), next)
+  }
+
   return (
-    <Swipeable onRight={done ? undefined : toggle} onLongPress={open}>
-      <CheckItem
-        title={item.title}
-        lang="de"
-        checked={done}
-        dotClass={SPHERE_CLASS[sphere].dot}
-        onToggle={toggle}
-        onOpen={open}
-        meta={
-          <>
-            <span lang={item.area ? 'de' : undefined}>{item.area ?? SPHERE_LABEL[sphere]}</span>
-            {item.type && sphere === 'study' && <span>{item.type}</span>}
-            {!done && item.priority === 'Hoch' && (
-              <span lang="de" className="font-semibold text-ink">
-                Prio Hoch
-              </span>
-            )}
-            {!done && sphere === 'work' && item.status && item.status !== 'Offen' && <StatusBadge status={item.status} />}
-            <MetaChips chips={[trackerChip(item, today)]} />
-          </>
-        }
-      />
-    </Swipeable>
+    <>
+      <Swipeable onRight={done ? undefined : toggle} onLongPress={open}>
+        <CheckItem
+          title={item.title}
+          lang="de"
+          checked={done}
+          dotClass={SPHERE_CLASS[sphere].dot}
+          onToggle={toggle}
+          onOpen={open}
+          trailing={
+            sphere === 'work' &&
+            !done && (
+              <button type="button" aria-label={`Статус: ${status}. ${item.title}`} onClick={() => setPicking(true)} className="group flex size-11 flex-none items-center justify-center">
+                <span className="flex size-8 items-center justify-center rounded-full bg-sub text-ink2 group-active:bg-line2">
+                  <StatusMark status={status} />
+                </span>
+              </button>
+            )
+          }
+          meta={
+            <>
+              <span lang={item.area ? 'de' : undefined}>{item.area ?? SPHERE_LABEL[sphere]}</span>
+              {item.type && sphere === 'study' && <span>{item.type}</span>}
+              {!done && item.priority === 'Hoch' && (
+                <span lang="de" className="font-semibold text-ink">
+                  Prio Hoch
+                </span>
+              )}
+              {showStatus && !done && sphere === 'work' && status !== 'Offen' && <StatusBadge status={status} />}
+              <MetaChips chips={[trackerChip(item, today), reviewChip(item, today)]} />
+            </>
+          }
+        />
+      </Swipeable>
+      {/* outside Swipeable: gestures in the sheet must not reach the row */}
+      <StatusSheet open={picking} title={item.title} status={status} onClose={() => setPicking(false)} onPick={pick} />
+    </>
   )
 }

@@ -36,31 +36,51 @@ export type Item = Pick<
   | 'updated_at'
   | 'series_id'
   | 'step'
->
+> & {
+  /** when the item got its status; undefined while the base has no such column (migration 0026 not applied yet) */
+  status_since?: string | null
+}
 
 // List fields only: long texts (notes, links) are loaded on the item card. `outcome` is one line («что это дало»).
 const LIST_FIELDS =
   'id, sphere, title, type, status, priority, area, due_date, due_time, ready_by, starts_on, happens_on, happens_time, is_fixed, rollover_count, week_id, hours_est, waiting_on, people, synergy, trap, data_status, next_step, outcome, source_id, done_at, sort_order, updated_at, series_id, step'
 
+// Until migration 0026 is applied the column does not exist: the list is then read without it.
+let hasStatusSince = true
+const isMissingColumn = (e: unknown) => (e as { code?: string } | null)?.code === '42703'
+
 export type FullItem = Tables<'items'>
 
 export const itemKeys = { all: ['items'] as const, one: (id: string) => ['items', 'one', id] as const }
+
+function fetchItems(fields: string): Promise<Item[]> {
+  // paged past max_rows (1000); id keeps the order (and so the pages) stable
+  return fetchAllPages((from, to) =>
+    supabase
+      .from('items')
+      .select(fields)
+      .order('sort_order')
+      .order('due_date', { ascending: true, nullsFirst: false })
+      .order('id')
+      .range(from, to)
+      .overrideTypes<Item[], { merge: false }>(),
+  )
+}
 
 /** All items — the tracker derives its view from this one cache. */
 export function useItems() {
   return useQuery({
     queryKey: itemKeys.all,
     queryFn: async (): Promise<Item[]> => {
-      // paged past max_rows (1000); id keeps the order (and so the pages) stable
-      return fetchAllPages((from, to) =>
-        supabase
-          .from('items')
-          .select(LIST_FIELDS)
-          .order('sort_order')
-          .order('due_date', { ascending: true, nullsFirst: false })
-          .order('id')
-          .range(from, to),
-      )
+      if (hasStatusSince) {
+        try {
+          return await fetchItems(`${LIST_FIELDS}, status_since`)
+        } catch (e) {
+          if (!isMissingColumn(e)) throw e
+          hasStatusSince = false
+        }
+      }
+      return fetchItems(LIST_FIELDS)
     },
   })
 }
@@ -100,7 +120,13 @@ export function useUpdateItem() {
       await qc.cancelQueries({ queryKey: itemKeys.all })
       const prev = qc.getQueryData<Item[]>(itemKeys.all)
       qc.setQueryData<Item[]>(itemKeys.all, (old) =>
-        old?.map((i) => (i.id === id ? ({ ...i, ...patch, updated_at: new Date().toISOString() } as Item) : i)),
+        old?.map((i) => {
+          if (i.id !== id) return i
+          const now = new Date().toISOString()
+          // the base stamps a new status itself (trigger of 0026); the list shows it at once
+          const since = 'status' in patch && patch.status !== i.status && i.status_since !== undefined ? { status_since: now } : {}
+          return { ...i, updated_at: now, ...since, ...patch } as Item
+        }),
       )
       // the open card's own copy too: reopened right after saving it must not show (and save back) the old values
       const prevOne = qc.getQueryData<FullItem | null>(itemKeys.one(id))

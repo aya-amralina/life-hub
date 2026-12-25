@@ -8,9 +8,9 @@ export function StatusBadge({ status, plain = false }: { status: string; plain?:
     <span
       lang="de"
       className={cn(
-        'inline-flex items-center gap-1.5 whitespace-nowrap',
+        'inline-flex items-center gap-1.5',
         // plain: inside a status tile that already has its own border — no chip within a frame
-        plain ? 'gap-2 text-base text-ink' : cn('rounded-lg bg-sub px-2 py-[3px] text-cap', strong ? 'text-ink' : 'text-ink2'),
+        plain ? 'gap-2 text-base text-ink' : cn('whitespace-nowrap rounded-lg bg-sub px-2 py-[3px] text-cap', strong ? 'text-ink' : 'text-ink2'),
       )}
     >
       <StatusMark status={status} />
@@ -19,7 +19,8 @@ export function StatusBadge({ status, plain = false }: { status: string; plain?:
   )
 }
 
-function StatusMark({ status }: { status: string }) {
+/** The shape alone — for a button that names the status itself. */
+export function StatusMark({ status }: { status: string }) {
   switch (status) {
     case 'In Arbeit':
       return <span className="size-2 rounded-full bg-work" />

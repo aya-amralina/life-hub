@@ -15,3 +15,9 @@ export function reopenPatch(status: string | null, sphere: Sphere | string): Tab
   const fallback = sphere === 'work' ? 'Offen' : sphere === 'body' ? 'Не начато' : sphere === 'study' ? 'открыто' : null
   return { status: status ?? fallback, done_at: null }
 }
+
+/** «Вернуть»: exactly the status the item had, with the day it got it — a task in review keeps its place in the queue. */
+export function restorePatch(item: { status: string | null; done_at: string | null; status_since?: string | null }): TablesUpdate<'items'> {
+  const { status, done_at, status_since } = item
+  return status_since ? { status, done_at, status_since } : { status, done_at }
+}
