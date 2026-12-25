@@ -5,18 +5,15 @@ import { useToast } from '@/app/toastContext'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
-import { Chip } from '@/components/ui/Chip'
-import { BACKUP_TABLES, TABLE_LABEL, parseBackup, restorePlan, toCsv, type Backup, type BackupTable, type RestoreLine } from '@/lib/backup'
-import { todayBerlin } from '@/lib/dates'
-import { downloadBackup, existingIds, exportTable, restore, saveFile } from './backupApi'
+import { BACKUP_TABLES, TABLE_LABEL, parseBackup, restorePlan, type Backup, type RestoreLine } from '@/lib/backup'
+import { downloadBackup, existingIds, restore } from './backupApi'
 
-/** Настройки → Данные: export JSON (everything) and CSV (a table), restore from JSON with a preview. */
+/** Настройки → Данные: export JSON (everything, the hidden areas too), restore from JSON with a preview. */
 export function BackupCard() {
   const toast = useToast()
   const qc = useQueryClient()
   const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState<string | null>(null)
-  const [csvTable, setCsvTable] = useState<BackupTable>('transactions')
   const [preview, setPreview] = useState<{ backup: Backup; lines: RestoreLine[] } | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
 
@@ -36,13 +33,6 @@ export function BackupCard() {
     run('json', async () => {
       const rows = await downloadBackup()
       toast({ text: `Экспорт готов · ${rows} строк` })
-    })
-
-  const exportCsv = () =>
-    run('csv', async () => {
-      const rows = await exportTable(csvTable)
-      await saveFile(`lifehub-${csvTable}-${todayBerlin()}.csv`, 'text/csv', toCsv(rows))
-      toast({ text: `${TABLE_LABEL[csvTable]} · ${rows.length} строк в CSV` })
     })
 
   const pick = (file: File | undefined) => {
@@ -71,20 +61,9 @@ export function BackupCard() {
   return (
     <Card>
       <CardHeader title="Данные" />
-      <p className="m-0 text-cap text-ink2">Экспорт — всё в одном JSON-файле. Из него же можно восстановить базу: строки обновятся по id, новые добавятся, ничего не удалится.</p>
+      <p className="m-0 text-cap text-ink2">Экспорт — всё в одном JSON-файле, вместе с тем, что убрано с экрана (деньги, тело, план учёбы). Из него же можно восстановить базу: строки обновятся по id, новые добавятся, ничего не удалится.</p>
       <Button variant="secondary" icon={<Download size={20} strokeWidth={1.75} aria-hidden="true" />} onClick={() => void exportJson()} disabled={busy !== null}>
         {busy === 'json' ? 'Собираю…' : 'Экспорт JSON'}
-      </Button>
-      <div className="text-cap text-ink2">Таблица в CSV</div>
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
-        {BACKUP_TABLES.filter((t) => t !== 'import_baseline').map((t) => (
-          <Chip key={t} selected={csvTable === t} onClick={() => setCsvTable(t)} className="flex-none">
-            {TABLE_LABEL[t]}
-          </Chip>
-        ))}
-      </div>
-      <Button variant="secondary" icon={<Download size={20} strokeWidth={1.75} aria-hidden="true" />} onClick={() => void exportCsv()} disabled={busy !== null}>
-        {busy === 'csv' ? 'Собираю…' : `CSV: ${TABLE_LABEL[csvTable]}`}
       </Button>
       <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label="Файл экспорта" onChange={(e) => pick(e.target.files?.[0])} />
       <Button variant="quiet" className="-ml-3 self-start" icon={<Upload size={20} strokeWidth={1.75} aria-hidden="true" />} onClick={() => fileRef.current?.click()} disabled={busy !== null}>

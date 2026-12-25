@@ -72,7 +72,7 @@ export function LoginScreen() {
     <main className="pt-safe mx-auto flex min-h-dvh max-w-[400px] flex-col justify-center gap-8 px-4 py-12">
       <div className="flex flex-col gap-2">
         <h1 className="m-0 text-big font-semibold tracking-[-0.01em]">Life Hub</h1>
-        <p className="m-0 text-base text-ink2">Деньги, работа, учёба и тело — спокойно, в одном месте.</p>
+        <p className="m-0 text-base text-ink2">Дедлайны по работе и учёбе — спокойно, в одном месте.</p>
       </div>
 
       {!supabaseConfigured && (

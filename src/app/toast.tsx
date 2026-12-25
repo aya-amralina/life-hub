@@ -4,7 +4,7 @@ import { ToastContext, type ShowToast, type ToastInput } from './toastContext'
 
 type ToastData = ToastInput & { id: number }
 
-/** Inverted toast above the tab bar with an optional action («Отменить»). Auto-hides after 5 s. */
+/** Inverted toast above «+» with an optional action («Отменить»). Auto-hides after 5 s. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<ToastData | null>(null)
   const seq = useRef(0)
@@ -22,7 +22,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         aria-live="polite"
         className="pointer-events-none fixed inset-x-0 z-40 mx-auto max-w-[560px] px-4 print:hidden"
-        style={{ bottom: 'calc(var(--nav-h) + 88px)' }}
+        style={{ bottom: 'calc(var(--safe-b) + 88px)' }}
       >
         {toast && (
           <div

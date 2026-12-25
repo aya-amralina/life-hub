@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readyBy } from '@/lib/rules/study'
-import { newBodyItem, newItem, newStudyItem, newWorkTask } from './newItem'
+import { newItem, newStudyDeadline, newWorkTask } from './newItem'
 
 describe('newItem defaults per sphere', () => {
   it('work → Offen / Aufgabe', () => {
@@ -31,23 +31,14 @@ describe('sphere forms of «+»', () => {
     })
     expect(newWorkTask({ title: 'Bug', type: 'Bug' }).type).toBe('Bug')
   })
-  it('study item: week, hours, «готово к» from the deadline; 0 h is no estimate', () => {
-    expect(newStudyItem({ title: 'HA 3', area: 'Mathe', type: 'HA', hours: 2.5, weekId: 'w1', due: '2026-11-25' })).toMatchObject({
+  it('study deadline: stays in the list with or without a date, «готово к» from the deadline', () => {
+    expect(newStudyDeadline({ title: ' HA 3 ', area: 'Mathe', type: 'HA', due: '2026-11-25' })).toMatchObject({
       sphere: 'study',
+      title: 'HA 3',
       status: 'открыто',
-      week_id: 'w1',
-      hours_est: 2.5,
+      is_fixed: true,
       ready_by: readyBy('2026-11-25'),
     })
-    expect(newStudyItem({ title: 'X', hours: 0, weekId: null }).hours_est).toBeNull()
-  })
-  it('body: a task gets a deadline, a visit — a day and time', () => {
-    expect(newBodyItem({ title: 'Крем купить', kind: 'task', date: '2026-11-18' })).toMatchObject({ due_date: '2026-11-18', status: 'Не начато' })
-    expect(newBodyItem({ title: 'Дерматолог', kind: 'visit', date: '2026-11-19', time: '10:30' })).toMatchObject({
-      due_date: null,
-      happens_on: '2026-11-19',
-      happens_time: '10:30',
-    })
-    expect(newBodyItem({ title: 'Врач', kind: 'visit', date: null })).toMatchObject({ due_date: null })
+    expect(newStudyDeadline({ title: 'Anmeldung' })).toMatchObject({ is_fixed: true, due_date: null, area: null })
   })
 })

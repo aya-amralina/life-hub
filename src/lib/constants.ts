@@ -48,6 +48,8 @@ export const WORK_AREAS = [
 ] as const
 
 export const STUDY_TYPES = ['Лекция', 'HA', 'Сверка', 'Задача', 'Тест', 'Экзамен', 'Подготовка', 'Орга', 'Hausarbeit', 'Туториум'] as const
+/** Types offered for a new study deadline; the other types are the study plan (rule 42). */
+export const STUDY_DEADLINE_TYPES = ['HA', 'Тест', 'Экзамен', 'Hausarbeit', 'Орга'] as const
 export const STUDY_STATUSES = ['открыто', 'готово', 'снято'] as const
 
 export const BODY_STATUSES = ['Не начато', 'В процессе', 'Готово', 'Отменено'] as const

@@ -8,8 +8,9 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs'
 import { ScreenHeader } from '@/components/layout/ScreenHeader'
+import { useItems } from '@/features/items/api'
+import { hiddenStudy } from '@/lib/rules/tracker'
 import { supabase } from '@/lib/supabase'
-import { ActivitiesSettings } from './ActivitiesSettings'
 import { BackupCard } from './BackupCard'
 import { InstallHint } from './InstallHint'
 
@@ -22,6 +23,7 @@ const THEMES = [
 export function SettingsScreen() {
   const { session } = useAuth()
   const qc = useQueryClient()
+  const items = useItems()
   const [theme, setTheme] = useState<ThemePref>(getThemePref)
 
   return (
@@ -50,9 +52,8 @@ export function SettingsScreen() {
           }}
         />
       </Card>
-      <ActivitiesSettings />
       <Card>
-        <CardHeader title="Привычки и этапы" to="/body/settings" context="в «Теле»" />
+        <CardHeader title="Скрыто из учёбы" to="/settings/hidden" context={items.data ? `${hiddenStudy(items.data).length}` : undefined} />
       </Card>
       <BackupCard />
       <Card>

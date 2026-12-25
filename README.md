@@ -1,6 +1,6 @@
 # Life Hub
 
-Личное PWA вместо четырёх Excel-трекеров: деньги, работа, учёба, тело. Один пользователь, 0 € в месяц.
+Личное PWA — трекер дедлайнов по работе и учёбе. Один пользователь, 0 € в месяц.
 Стек: Vite + React + TypeScript, Tailwind, Supabase (Postgres + Auth + RLS), Vercel. Подробно — `docs/SPEC.md`, план — `docs/PLAN.md`, правила проекта — `CLAUDE.md`.
 
 ## Запуск локально
