@@ -109,19 +109,23 @@ export function useCreateItem() {
   })
 }
 
-/** Patch an item. Optimistic: the list updates instantly, rolls back on error. */
+export type ItemChange = { id: string; patch: TablesUpdate<'items'> }
+
+/** Patch an item, or several at once (a deadline with its steps). Optimistic: the list updates instantly, rolls back on error. */
 export function useUpdateItem() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, patch }: { id: string; patch: TablesUpdate<'items'> }) => {
-      await write({ table: 'items', action: 'update', id, values: patch })
+    mutationFn: async (change: ItemChange | ItemChange[]) => {
+      for (const { id, patch } of [change].flat()) await write({ table: 'items', action: 'update', id, values: patch })
     },
-    onMutate: async ({ id, patch }) => {
+    onMutate: async (change) => {
+      const patches = new Map([change].flat().map((c) => [c.id, c.patch]))
       await qc.cancelQueries({ queryKey: itemKeys.all })
       const prev = qc.getQueryData<Item[]>(itemKeys.all)
       qc.setQueryData<Item[]>(itemKeys.all, (old) =>
         old?.map((i) => {
-          if (i.id !== id) return i
+          const patch = patches.get(i.id)
+          if (!patch) return i
           const now = new Date().toISOString()
           // the base stamps a new status itself (trigger of 0026); the list shows it at once
           const since = 'status' in patch && patch.status !== i.status && i.status_since !== undefined ? { status_since: now } : {}
@@ -129,13 +133,18 @@ export function useUpdateItem() {
         }),
       )
       // the open card's own copy too: reopened right after saving it must not show (and save back) the old values
-      const prevOne = qc.getQueryData<FullItem | null>(itemKeys.one(id))
-      if (prevOne) qc.setQueryData<FullItem>(itemKeys.one(id), { ...prevOne, ...patch } as FullItem)
-      return { prev, prevOne }
+      const prevOnes: FullItem[] = []
+      for (const [id, patch] of patches) {
+        const one = qc.getQueryData<FullItem | null>(itemKeys.one(id))
+        if (!one) continue
+        prevOnes.push(one)
+        qc.setQueryData<FullItem>(itemKeys.one(id), { ...one, ...patch } as FullItem)
+      }
+      return { prev, prevOnes }
     },
-    onError: (_e, { id }, ctx) => {
+    onError: (_e, _change, ctx) => {
       if (ctx?.prev) qc.setQueryData(itemKeys.all, ctx.prev)
-      if (ctx?.prevOne) qc.setQueryData(itemKeys.one(id), ctx.prevOne)
+      for (const one of ctx?.prevOnes ?? []) qc.setQueryData(itemKeys.one(one.id), one)
     },
     onSettled: () => qc.invalidateQueries({ queryKey: itemKeys.all }),
   })

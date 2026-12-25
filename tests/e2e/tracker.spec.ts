@@ -73,6 +73,28 @@ test('скрытое из учёбы можно вернуть, а лишнее 
   expect(rows[6]).toMatchObject({ is_fixed: false, due_date: berlinDate(3) })
 })
 
+test('шаги одной задачи — один дедлайн: закрывается и переносится целиком', async ({ page }) => {
+  const step = (title: string) => ({ sphere: 'study', title, area: 'BSPrak', type: 'Задача', status: 'открыто', due_date: berlinDate(13), data_status: 'confirmed' })
+  const rows = await mockBackend(page, [step('A4: Aufgabe lesen'), step('A4: Handler schreiben'), step('A4: Tests + submission')])
+  await mockLogin(page)
+  const all = section(page, 'Дальше').getByRole('checkbox')
+  await expect(all).toHaveCount(1)
+  await box(page, 'A4: Tests + submission').click()
+  await expect(all).toHaveCount(0)
+  await expect.poll(() => rows.map((r) => r.status)).toEqual(['готово', 'готово', 'готово'])
+  await page.getByRole('button', { name: 'Вернуть' }).click()
+  await expect(all).toHaveCount(1)
+  await expect.poll(() => rows.map((r) => r.status)).toEqual(['открыто', 'открыто', 'открыто'])
+
+  await page.getByText('A4: Tests + submission').click()
+  await expect(page.getByText(/ещё 2 пункта плана/)).toBeVisible()
+  await page.getByRole('button', { name: 'Завтра' }).click()
+  await page.getByRole('button', { name: 'Сохранить' }).click()
+  await expect(section(page, 'Ближайшие 7 дней').getByRole('checkbox')).toHaveCount(1)
+  await expect(all).toHaveCount(0)
+  expect(rows.map((r) => r.due_date)).toEqual([berlinDate(1), berlinDate(1), berlinDate(1)])
+})
+
 const titles = (page: Page, name: string) => section(page, name).getByRole('checkbox').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
 
 test('работа по статусам: сначала скорые дедлайны, в ревью — кто дольше ждёт; статус меняется из списка', async ({ page }) => {
