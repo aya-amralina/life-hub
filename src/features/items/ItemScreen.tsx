@@ -45,10 +45,11 @@ export function ItemScreen() {
   }
   // the card of a deadline that stands for its steps (rule 45) opens under the same name as in the list
   const deadline = studyDeadlines(items.data ?? []).find((d) => d.item.id === id)
-  return <ItemForm key={item.data.id} item={{ ...item.data, title: deadline?.title ?? item.data.title }} steps={deadline?.steps.filter(isItemOpen) ?? []} sphere={item.data.sphere} />
+  return <ItemForm key={item.data.id} item={{ ...item.data, title: deadline?.title ?? item.data.title }} steps={deadline?.steps.filter(isItemOpen) ?? []} named={deadline !== undefined && deadline.title !== item.data.title} sphere={item.data.sphere} />
 }
 
-function ItemForm({ item, steps, sphere }: { item: FullItem; steps: Item[]; sphere: 'work' | 'study' }) {
+/** `named`: the title is the short name rule 45 gives, not the stored one. */
+function ItemForm({ item, steps, named, sphere }: { item: FullItem; steps: Item[]; named: boolean; sphere: 'work' | 'study' }) {
   const today = todayBerlin()
   const navigate = useNavigate()
   const toast = useToast()
@@ -82,19 +83,26 @@ function ItemForm({ item, steps, sphere }: { item: FullItem; steps: Item[]; sphe
   const back = () => navigate(-1)
 
   const save = () => {
-    const patch: TablesUpdate<'items'> = { title: title.trim(), ...dates, area: area?.trim() || null, notes: notes.trim() || null }
+    const patch: TablesUpdate<'items'> = { ...dates, area: area?.trim() || null, notes: notes.trim() || null }
+    const retitled = title.trim() !== item.title
+    if (retitled) patch.title = title.trim()
+    // an own name is kept only by an item that stands on its own; its steps then stay hidden
+    const detach = named && retitled && choice === null
     if (sphere === 'work') {
       Object.assign(patch, { priority, next_step: nextStep.trim() || null, waiting_on: waitingOn.trim() || null })
       if (status !== null && status !== item.status) Object.assign(patch, statusPatch(status))
     } else {
-      Object.assign(patch, { type, is_fixed: choice })
+      Object.assign(patch, { type, is_fixed: detach ? true : choice })
       if (!isEvent && date !== item.due_date) patch.ready_by = date ? readyBy(date) : null
     }
     // the steps folded into this deadline follow it, otherwise the next one would take its place in the list
-    const stepPatch: TablesUpdate<'items'> = {}
-    if (!isEvent && date !== null && date !== item.due_date) Object.assign(stepPatch, { due_date: date, ready_by: readyBy(date) })
-    if (choice === false) stepPatch.is_fixed = false
-    const follow = Object.keys(stepPatch).length > 0 ? steps.map((s) => ({ id: s.id, patch: stepPatch })) : []
+    const moved = !isEvent && date !== null && date !== item.due_date ? date : null
+    const follow = steps.flatMap((s) => {
+      const stepPatch: TablesUpdate<'items'> = {}
+      if (moved && (s.due_date === item.due_date || s.due_date! > moved)) Object.assign(stepPatch, { due_date: moved, ready_by: readyBy(moved) })
+      if (choice === false || detach) stepPatch.is_fixed = false
+      return Object.keys(stepPatch).length > 0 ? [{ id: s.id, patch: stepPatch }] : []
+    })
     update.mutate(
       [{ id: item.id, patch }, ...follow],
       {
