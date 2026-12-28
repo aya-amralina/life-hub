@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hiddenStudy, isTracked, isTrackedStudy, reviewChip, trackerChip, trackerSections, workSections, type TrackerItem } from './tracker'
+import { hiddenStudy, isTracked, isTrackedStudy, reviewChip, studyDeadlines, trackerChip, trackerSections, workSections, type TrackerItem } from './tracker'
 
 const TODAY = '2026-12-25'
 let n = 0
@@ -82,6 +82,32 @@ describe('rule 43: sections', () => {
         item({ title: 'dropped', status: 'Verworfen', due_date: TODAY }),
       ]),
     ).toEqual([['done', ['fresh']]])
+  })
+})
+
+describe('rule 45: one deadline instead of its steps', () => {
+  const step = (title: string, p: Partial<TrackerItem> = {}) => study({ title, type: 'Задача', area: 'BSPrak', due_date: '2027-01-07', data_status: 'confirmed', sort_order: ++n, ...p })
+  it('the submission stands for all steps, the rest goes to the hidden list', () => {
+    const rows = [step('A4 Interface — старт Fr 11.12: прочитать'), step('A4: Handler schreiben'), step('A4: финальный тест + submission'), step('Fragen sammeln')]
+    expect(keys(rows)).toEqual([['later', ['A4: финальный тест + submission']]])
+    expect(hiddenStudy(rows).map((i) => i.title)).toEqual(['A4 Interface — старт Fr 11.12: прочитать', 'A4: Handler schreiben', 'Fragen sammeln'])
+  })
+  it('without a submission step the last open one stands, named by the assignment', () => {
+    const [read, code] = [step('A5: прочитать'), step('A5: Scheduler', { status: 'готово', done_at: '2026-12-24T12:00:00Z' })]
+    expect(studyDeadlines([read, code])).toEqual([{ item: read, title: 'A5 — Abgabe', steps: [code] }])
+    expect(keys([read, code])).toEqual([['later', ['A5 — Abgabe']]])
+  })
+  it('a cancelled submission does not hide open steps', () => {
+    expect(keys([step('A6: lesen'), step('A6: Abgabe', { status: 'снято' })])).toEqual([['later', ['A6 — Abgabe']]])
+  })
+  it('other subjects, days, types and assignments stay apart, so do items chosen by hand', () => {
+    const rows = [
+      step('A4: Abgabe'), step('A5: Abgabe'), step('A4: Checkpoint', { due_date: '2027-01-06' }), step('A4: Labor', { area: 'GLET' }),
+      step('A4 Test', { type: 'Тест' }), step('A4: wichtig', { is_fixed: true }),
+      step('Online-HA 9 (Kap 17–18)', { type: 'HA', area: 'Analysis II' }), step('Online-HA 10 (Kap 19–20)', { type: 'HA', area: 'Analysis II' }),
+    ]
+    expect(studyDeadlines(rows)).toEqual([])
+    expect(keys(rows)[0]![1]).toHaveLength(rows.length)
   })
 })
 

@@ -10,7 +10,7 @@ import { useItems, useUpdateItem, type Item } from '@/features/items/api'
 import { formatWeekdayDate } from '@/lib/dates'
 import { hiddenStudy, trackedDate } from '@/lib/rules/tracker'
 
-/** Настройки → «Скрыто из учёбы»: what rule 42 does not count as a deadline; one tap brings an item back. */
+/** Настройки → «Скрыто из учёбы»: what rules 42 and 45 do not count as a deadline; one tap brings an item back. */
 export function HiddenStudyScreen() {
   const items = useItems()
   const [open, setOpen] = useState<string[]>([])
@@ -29,7 +29,7 @@ export function HiddenStudyScreen() {
           </Link>
         }
       />
-      <p className="m-0 text-cap text-ink2">Лекции, повторение и подготовка — всё, что не похоже на настоящий дедлайн. Если что-то спряталось зря, верни его в список.</p>
+      <p className="m-0 text-cap text-ink2">Лекции, повторение, подготовка и отдельные шаги задач — всё, что не похоже на настоящий дедлайн. Если что-то спряталось зря, верни его в список.</p>
       {items.isPending ? (
         <SkeletonCard />
       ) : list.length === 0 ? (

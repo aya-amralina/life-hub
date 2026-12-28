@@ -12,11 +12,11 @@ import { cn } from '@/components/ui/cn'
 import { CANCEL_STATUS, SPHERE_CLASS, SPHERE_LABEL, STUDY_DEADLINE_TYPES, WORK_AREAS, WORK_PRIORITIES, WORK_STATUSES } from '@/lib/constants'
 import type { TablesUpdate } from '@/lib/db/types'
 import { addDaysISO, todayBerlin, type ISODate } from '@/lib/dates'
-import { formatTime } from '@/lib/format'
+import { formatTime, plural } from '@/lib/format'
 import { isItemOpen } from '@/lib/rules/items'
 import { readyBy } from '@/lib/rules/study'
-import { isTrackedStudy } from '@/lib/rules/tracker'
-import { useDeleteItem, useItem, useUpdateItem, type FullItem } from './api'
+import { isTrackedStudy, studyDeadlines } from '@/lib/rules/tracker'
+import { useDeleteItem, useItem, useItems, useUpdateItem, type FullItem, type Item } from './api'
 import { restorePatch } from './donePatch'
 import { statusPatch } from './statusPatch'
 
@@ -29,8 +29,9 @@ const withOwn = (list: readonly string[], own: string | null) => opts([...new Se
 export function ItemScreen() {
   const { id } = useParams()
   const item = useItem(id)
+  const items = useItems()
   const navigate = useNavigate()
-  if (item.isPending) return <SkeletonCard className="mt-8" />
+  if (item.isPending || items.isPending) return <SkeletonCard className="mt-8" />
   // other spheres are not part of the app any more: an old link must not open a card that saves the wrong fields
   if (!item.data || (item.data.sphere !== 'work' && item.data.sphere !== 'study')) {
     return (
@@ -42,10 +43,12 @@ export function ItemScreen() {
       </div>
     )
   }
-  return <ItemForm key={item.data.id} item={item.data} sphere={item.data.sphere} />
+  // the card of a deadline that stands for its steps (rule 45) opens under the same name as in the list
+  const deadline = studyDeadlines(items.data ?? []).find((d) => d.item.id === id)
+  return <ItemForm key={item.data.id} item={{ ...item.data, title: deadline?.title ?? item.data.title }} steps={deadline?.steps.filter(isItemOpen) ?? []} sphere={item.data.sphere} />
 }
 
-function ItemForm({ item, sphere }: { item: FullItem; sphere: 'work' | 'study' }) {
+function ItemForm({ item, steps, sphere }: { item: FullItem; steps: Item[]; sphere: 'work' | 'study' }) {
   const today = todayBerlin()
   const navigate = useNavigate()
   const toast = useToast()
@@ -87,8 +90,13 @@ function ItemForm({ item, sphere }: { item: FullItem; sphere: 'work' | 'study' }
       Object.assign(patch, { type, is_fixed: choice })
       if (!isEvent && date !== item.due_date) patch.ready_by = date ? readyBy(date) : null
     }
+    // the steps folded into this deadline follow it, otherwise the next one would take its place in the list
+    const stepPatch: TablesUpdate<'items'> = {}
+    if (!isEvent && date !== null && date !== item.due_date) Object.assign(stepPatch, { due_date: date, ready_by: readyBy(date) })
+    if (choice === false) stepPatch.is_fixed = false
+    const follow = Object.keys(stepPatch).length > 0 ? steps.map((s) => ({ id: s.id, patch: stepPatch })) : []
     update.mutate(
-      { id: item.id, patch },
+      [{ id: item.id, patch }, ...follow],
       {
         onSuccess: () => {
           toast({ text: 'Сохранено' })
@@ -99,10 +107,11 @@ function ItemForm({ item, sphere }: { item: FullItem; sphere: 'work' | 'study' }
   }
 
   const cancel = () => {
-    const before = restorePatch(item)
+    const all = [item, ...steps]
+    const before = all.map((i) => ({ id: i.id, patch: restorePatch(i) }))
     // a promise, not mutate's onSuccess: the card closes at once, and callbacks of an unmounted card do not run
-    update.mutateAsync({ id: item.id, patch: { status: CANCEL_STATUS[sphere], done_at: null } }).then(
-      () => toast({ text: 'Снято', actionLabel: 'Вернуть', onAction: () => update.mutate({ id: item.id, patch: before }) }),
+    update.mutateAsync(all.map((i) => ({ id: i.id, patch: { status: CANCEL_STATUS[sphere], done_at: null } }))).then(
+      () => toast({ text: 'Снято', actionLabel: 'Вернуть', onAction: () => update.mutate(before) }),
       () => {}, // useRejectedWrites says it
     )
     back()
@@ -122,6 +131,7 @@ function ItemForm({ item, sphere }: { item: FullItem; sphere: 'work' | 'study' }
 
       <Field label="Что сделать">
         <textarea rows={2} value={title} onChange={(e) => setTitle(e.target.value)} lang="de" className={multiline} aria-label="Что сделать" />
+        {steps.length > 0 && <p className="m-0 text-cap text-ink2">{`Вместе с этим дедлайном закроются и его шаги: ещё ${steps.length} ${plural(steps.length, ['пункт', 'пункта', 'пунктов'])} плана.`}</p>}
       </Field>
 
       <DateChoice
@@ -169,7 +179,7 @@ function ItemForm({ item, sphere }: { item: FullItem; sphere: 'work' | 'study' }
               <div className="text-base">Показывать в дедлайнах</div>
               <div className="text-cap text-ink2">Выключи, если это просто тема из плана. Найти её можно в настройках.</div>
             </div>
-            <Switch label="Показывать в дедлайнах" checked={shown} onChange={setChoice} />
+            <Switch label="Показывать в дедлайнах" checked={shown} onChange={(v) => setChoice(v && steps.length > 0 ? null : v)} />
           </div>
         </>
       )}

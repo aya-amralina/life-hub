@@ -44,16 +44,69 @@ export function isTrackedStudy(i: Pick<TrackerItem, 'type' | 'due_date' | 'happe
   return i.type === 'Задача' && i.data_status === 'confirmed'
 }
 
+/** Types whose plan is a chain of steps to one submission; tests, exams and Орга are separate events. */
+const STEP_TYPES: readonly string[] = ['Задача', 'HA']
+/** «A4», «HA 9» in a title: which assignment a step belongs to. */
+const ASSIGNMENT = /(?<![\p{L}\d])\p{Lu}{1,8}\s?-?\d+(?![\p{L}\d])/u
+const SUBMISSION = /submission|abgabe|abgeben|einreichen|сда(ть|ча|ю)/i
+
+const assignment = (title: string) => ASSIGNMENT.exec(title)?.[0] ?? null
+const assignmentKey = (title: string) => assignment(title)?.replace(/[\s-]/g, '') ?? null
+
+export type Deadline<T> = { item: T; title: string; steps: T[] }
+
+/**
+ * Rule 45: the steps of one assignment (same subject, type and deadline, «Задача» or HA) are one deadline. It is shown by
+ * its submission step, or by the last open step, named «A4 — Abgabe». Two assignments due on one day stay apart, a step
+ * without a number joins the first of them. An item with an explicit choice on its card (`is_fixed`) stands on its own.
+ */
+export function studyDeadlines<T extends TrackerItem>(items: readonly T[]): Deadline<T>[] {
+  const days = new Map<string, T[]>()
+  for (const i of items) {
+    if (i.sphere !== 'study' || i.is_fixed !== null || i.type === null || !STEP_TYPES.includes(i.type) || i.due_date === null || !isTrackedStudy(i)) continue
+    const key = JSON.stringify([i.area, i.type, i.due_date])
+    days.set(key, [...(days.get(key) ?? []), i])
+  }
+  return [...days.values()].flatMap((day) => {
+    const sorted = [...day].sort((a, b) => a.sort_order - b.sort_order)
+    const first = sorted.map((i) => assignmentKey(i.title)).find((k) => k !== null) ?? null
+    const groups = new Map<string | null, T[]>()
+    for (const i of sorted) {
+      const key = assignmentKey(i.title) ?? first
+      groups.set(key, [...(groups.get(key) ?? []), i])
+    }
+    return [...groups.values()].filter((g) => g.length > 1).map(toDeadline)
+  })
+}
+
+function toDeadline<T extends TrackerItem>(group: T[]): Deadline<T> {
+  const last = (test: (i: T) => boolean) => group.filter(test).at(-1)
+  const alive = (i: T) => isItemOpen(i) || isItemDone(i)
+  const submission = last((i) => alive(i) && SUBMISSION.test(i.title))
+  const item = submission ?? last((i) => isItemOpen(i)) ?? last(alive) ?? group.at(-1)!
+  const name = group.map((i) => assignment(i.title)).find((a) => a !== null)
+  return { item, title: submission || !name ? item.title : `${name} — Abgabe`, steps: group.filter((i) => i !== item) }
+}
+
+/** The list with every chain of steps replaced by its one deadline. */
+function foldSteps<T extends TrackerItem>(items: readonly T[]): T[] {
+  const deadlines = studyDeadlines(items)
+  const titles = new Map(deadlines.map((d) => [d.item.id, d.title]))
+  const steps = new Set(deadlines.flatMap((d) => d.steps.map((s) => s.id)))
+  return items.filter((i) => !steps.has(i.id)).map((i) => (titles.has(i.id) ? { ...i, title: titles.get(i.id)! } : i))
+}
+
 /** Everything the app shows: every work task (recorded Erfolge are not tasks) and the study items of rule 42. */
 export function isTracked(i: TrackerItem): boolean {
   if (i.sphere === 'work') return i.type !== ERFOLG_TYPE
   return i.sphere === 'study' && isTrackedStudy(i)
 }
 
-/** Open study items rule 42 leaves out, dated ones first — the list in Настройки, so nothing disappears silently. */
+/** Open study items rule 42 leaves out and the steps rule 45 folds into a deadline, dated ones first — the list in Настройки, so nothing disappears silently. */
 export function hiddenStudy<T extends TrackerItem>(items: readonly T[]): T[] {
+  const steps = new Set(studyDeadlines(items).flatMap((d) => d.steps.map((s) => s.id)))
   return items
-    .filter((i) => i.sphere === 'study' && isItemOpen(i) && !isTrackedStudy(i))
+    .filter((i) => i.sphere === 'study' && isItemOpen(i) && (!isTrackedStudy(i) || steps.has(i.id)))
     .sort((a, b) => (trackedDate(a) ?? '9999').localeCompare(trackedDate(b) ?? '9999') || a.sort_order - b.sort_order)
 }
 
@@ -91,7 +144,7 @@ function doneLately<T extends TrackerItem>(list: readonly T[], today: ISODate): 
 
 /** Rule 43: the one list — missed, today, the next 7 days, later, without a date, long missed, done. Empty sections drop out. */
 export function trackerSections<T extends TrackerItem>(items: readonly T[], filter: TrackerFilter, today: ISODate): Section<T>[] {
-  const list = items.filter((i) => isTracked(i) && (filter === 'all' || i.sphere === filter))
+  const list = foldSteps(items).filter((i) => isTracked(i) && (filter === 'all' || i.sphere === filter))
   const open = list.filter((i) => isItemOpen(i))
   const dated = open.filter((i) => trackedDate(i) !== null).sort(byDate)
   const inDays = (i: T) => daysBetween(today, trackedDate(i)!)

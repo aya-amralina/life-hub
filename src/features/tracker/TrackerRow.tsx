@@ -7,18 +7,19 @@ import { StatusBadge, StatusMark } from '@/components/ui/StatusBadge'
 import { Swipeable } from '@/components/ui/Swipeable'
 import { donePatch, reopenPatch, restorePatch } from '@/features/items/donePatch'
 import { statusPatch } from '@/features/items/statusPatch'
-import { useUpdateItem, type Item } from '@/features/items/api'
+import { useUpdateItem, type Item, type ItemChange } from '@/features/items/api'
 import { SPHERE_CLASS, SPHERE_LABEL, type Sphere } from '@/lib/constants'
 import type { ISODate } from '@/lib/dates'
-import { isItemDone } from '@/lib/rules/items'
+import { isItemDone, isItemOpen } from '@/lib/rules/items'
 import { reviewChip, trackerChip } from '@/lib/rules/tracker'
 import { StatusSheet } from './StatusSheet'
 
 /**
  * One deadline: checkbox, title, where it belongs and its date. Tap opens the card, swipe right — done; the mark on the
- * right of a work task changes its status. `showStatus` is off where the section already names it.
+ * right of a work task changes its status. `showStatus` is off where the section already names it. `steps` are the steps
+ * folded into this deadline (rule 45): they close and come back with it.
  */
-export function TrackerRow({ item, today, showStatus = true }: { item: Item; today: ISODate; showStatus?: boolean }) {
+export function TrackerRow({ item, today, steps = [], showStatus = true }: { item: Item; today: ISODate; steps?: Item[]; showStatus?: boolean }) {
   const [picking, setPicking] = useState(false)
   const navigate = useNavigate()
   const update = useUpdateItem()
@@ -29,11 +30,12 @@ export function TrackerRow({ item, today, showStatus = true }: { item: Item; tod
 
   const status = item.status ?? 'Offen'
 
-  const change = (patch: Parameters<typeof update.mutate>[0]['patch'], text: string) => {
-    const before = restorePatch(item)
+  const change = (patch: ItemChange['patch'], text: string) => {
+    const all = [item, ...steps.filter(isItemOpen)]
+    const before = all.map((i) => ({ id: i.id, patch: restorePatch(i) }))
     // a promise, not mutate's onSuccess: the row leaves its section at once, and callbacks of an unmounted row do not run
-    update.mutateAsync({ id: item.id, patch }).then(
-      () => toast({ text, actionLabel: 'Вернуть', onAction: () => update.mutate({ id: item.id, patch: before }) }),
+    update.mutateAsync(all.map((i) => ({ id: i.id, patch }))).then(
+      () => toast({ text, actionLabel: 'Вернуть', onAction: () => update.mutate(before) }),
       () => {}, // useRejectedWrites says it
     )
   }

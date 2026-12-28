@@ -10,7 +10,7 @@ import { SegmentedTabs } from '@/components/ui/SegmentedTabs'
 import { useItems } from '@/features/items/api'
 import { InstallHint } from '@/features/settings/InstallHint'
 import { formatLongDate, todayBerlin, weekdayShort } from '@/lib/dates'
-import { OPEN_WORK_STATUSES, trackerSections, workSections, type SectionKey, type TrackerFilter } from '@/lib/rules/tracker'
+import { OPEN_WORK_STATUSES, studyDeadlines, trackerSections, workSections, type SectionKey, type TrackerFilter } from '@/lib/rules/tracker'
 import { AddForm } from './AddForm'
 import { TrackerRow } from './TrackerRow'
 
@@ -55,6 +55,7 @@ export function TrackerScreen() {
   }
 
   const sections = filter === 'work' ? workSections(items.data ?? [], today) : trackerSections(items.data ?? [], filter, today)
+  const steps = new Map(studyDeadlines(items.data ?? []).map((d) => [d.item.id, d.steps]))
   const nothingDated = filter === 'work' ? sections.length === 0 : !sections.some((s) => s.key === 'late' || s.key === 'today' || s.key === 'week' || s.key === 'later')
 
   return (
@@ -83,7 +84,7 @@ export function TrackerScreen() {
           {sections.map((s) => (
             <section key={s.key} aria-label={TITLE[s.key] ?? s.key} className="flex flex-col gap-2">
               <GroupHeader title={TITLE[s.key] ?? s.key} lang={isStatus(s.key) ? 'de' : undefined} count={s.items.length} open={isOpen(s.key)} onToggle={() => toggle(s.key)} />
-              {isOpen(s.key) && s.items.map((i) => <TrackerRow key={i.id} item={i} today={today} showStatus={!isStatus(s.key)} />)}
+              {isOpen(s.key) && s.items.map((i) => <TrackerRow key={i.id} item={i} today={today} steps={steps.get(i.id)} showStatus={!isStatus(s.key)} />)}
             </section>
           ))}
         </>
