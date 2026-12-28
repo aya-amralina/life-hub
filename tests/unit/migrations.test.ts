@@ -89,6 +89,14 @@ describe('migrations: explicit access for every public table', () => {
     expect(contract).toContain('recurring_transfer_check')
   })
 
+  it('0027: what the reminders do with SECURITY DEFINER is closed to anon, the private helpers — to everyone', () => {
+    for (const fn of ['save_push_subscription(text, text, text)', 'delete_push_subscription(text)', 'send_test_reminder()']) {
+      expect(sql).toContain(`revoke all on function public.${fn} from public, anon;`)
+      expect(sql).toContain(`grant execute on function public.${fn} to authenticated;`)
+    }
+    for (const fn of ['push_items(uuid, date)', 'push_send(uuid, boolean)', 'push_tick()']) expect(sql).toContain(`revoke all on function private.${fn} from public, anon, authenticated;`)
+  })
+
   it('ping() reads no table', () => {
     expect(sql).toMatch(/create or replace function public\.ping\(\)[\s\S]*?as \$\$ select 1 \$\$;/)
   })

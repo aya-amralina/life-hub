@@ -1,20 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Share, X } from 'lucide-react'
+import { isIOS, isStandalone } from '@/app/platform'
 import { Button } from '@/components/ui/Button'
 
 type BeforeInstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
 
 const DISMISS_KEY = 'lifehub.installHintDismissed'
-
-function isStandalone(): boolean {
-  return (
-    window.matchMedia('(display-mode: standalone)').matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
-  )
-}
-function isIOS(): boolean {
-  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-}
 
 let deferred: BeforeInstallPromptEvent | null = null
 if (typeof window !== 'undefined') {

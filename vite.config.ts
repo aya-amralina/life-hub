@@ -54,9 +54,12 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
+          // reminders: push and tap on a notification
+          importScripts: ['/push-sw.js'],
+          globIgnores: ['push-sw.js'],
           globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/auth\//],
+          navigateFallbackDenylist: [/^\/auth\//, /^\/api\//],
           cleanupOutdatedCaches: true,
         },
       }),

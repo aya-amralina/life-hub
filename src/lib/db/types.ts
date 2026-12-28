@@ -1865,7 +1865,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      delete_push_subscription: { Args: { endpoint: string }; Returns: undefined }
       ping: { Args: never; Returns: number }
+      save_push_subscription: { Args: { auth: string; endpoint: string; p256dh: string }; Returns: undefined }
+      send_test_reminder: { Args: never; Returns: undefined }
     }
     Enums: {
       [_ in never]: never

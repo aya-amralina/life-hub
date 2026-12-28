@@ -1,6 +1,6 @@
-import { CANCELLED_STATUSES, CLOSED_STATUSES, DONE_STATUSES } from '../constants'
-import { addDaysISO, daysBetween, formatWeekdayDate, todayBerlin, type ISODate } from '../dates'
-import { formatTime, plural } from '../format'
+import { CANCELLED_STATUSES, CLOSED_STATUSES, DONE_STATUSES } from '../constants.js'
+import { addDaysISO, daysBetween, formatWeekdayDate, todayBerlin, type ISODate } from '../dates.js'
+import { formatTime, plural } from '../format.js'
 
 export type ItemLike = {
   id: string

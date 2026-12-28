@@ -1,9 +1,9 @@
-import { ERFOLG_TYPE, STUDY_DEADLINE_TYPES, type WorkStatus } from '../constants'
-import { addDaysISO, daysBetween, formatWeekdayDate, todayBerlin, type ISODate } from '../dates'
-import { formatTime, plural } from '../format'
-import { BURNING_HORIZON_DAYS, countdown, isItemDone, isItemOpen, isUpcoming, type Chip, type ItemLike } from './items'
+import { ERFOLG_TYPE, STUDY_DEADLINE_TYPES, type WorkStatus } from '../constants.js'
+import { addDaysISO, daysBetween, formatWeekdayDate, todayBerlin, type ISODate } from '../dates.js'
+import { formatTime, plural } from '../format.js'
+import { BURNING_HORIZON_DAYS, countdown, isItemDone, isItemOpen, isUpcoming, type Chip, type ItemLike } from './items.js'
 import { withoutSatExams } from './exams.js'
-import { isWorkStalled } from './work'
+import { isWorkStalled } from './work.js'
 
 export type TrackerFilter = 'all' | 'work' | 'study'
 

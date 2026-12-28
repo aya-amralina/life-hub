@@ -1,6 +1,6 @@
-import { ERFOLG_TYPE, WORK_ACTIVE, WORK_STALLED, WORK_STATUSES, type WorkStatus } from '../constants'
-import { addDaysISO, daysBetween, todayBerlin, type ISODate } from '../dates'
-import { isItemOpen, isUpcoming, type ItemLike } from './items'
+import { ERFOLG_TYPE, WORK_ACTIVE, WORK_STALLED, WORK_STATUSES, type WorkStatus } from '../constants.js'
+import { addDaysISO, daysBetween, todayBerlin, type ISODate } from '../dates.js'
+import { isItemOpen, isUpcoming, type ItemLike } from './items.js'
 
 export type WorkItemLike = { id: string; status: string | null; waiting_on: string | null; people: string[]; updated_at: string }
 
