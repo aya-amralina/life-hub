@@ -11,7 +11,9 @@ import { useItems } from '@/features/items/api'
 import { InstallHint } from '@/features/settings/InstallHint'
 import { formatLongDate, todayBerlin, weekdayShort } from '@/lib/dates'
 import { OPEN_WORK_STATUSES, studyDeadlines, trackerSections, workSections, type SectionKey, type TrackerFilter } from '@/lib/rules/tracker'
+import { examQuestions } from '@/lib/rules/exams'
 import { AddForm } from './AddForm'
+import { ExamQuestion } from './ExamQuestion'
 import { TrackerRow } from './TrackerRow'
 
 const FILTERS = [
@@ -56,6 +58,7 @@ export function TrackerScreen() {
 
   const sections = filter === 'work' ? workSections(items.data ?? [], today) : trackerSections(items.data ?? [], filter, today)
   const steps = new Map(studyDeadlines(items.data ?? []).map((d) => [d.item.id, d.steps]))
+  const questions = filter === 'work' ? [] : examQuestions(items.data ?? [], today)
   const nothingDated = filter === 'work' ? sections.length === 0 : !sections.some((s) => s.key === 'late' || s.key === 'today' || s.key === 'week' || s.key === 'later')
 
   return (
@@ -80,6 +83,9 @@ export function TrackerScreen() {
         <EmptyState title="Не удалось загрузить">Проверь сеть — данные подтянутся сами.</EmptyState>
       ) : (
         <>
+          {questions.map((q) => (
+            <ExamQuestion key={q.exam.id} question={q} today={today} />
+          ))}
           {nothingDated && <EmptyState title={filter === 'work' ? 'Рабочих задач нет' : 'Сроков впереди нет'}>Новый дедлайн — через «+».</EmptyState>}
           {sections.map((s) => (
             <section key={s.key} aria-label={TITLE[s.key] ?? s.key} className="flex flex-col gap-2">

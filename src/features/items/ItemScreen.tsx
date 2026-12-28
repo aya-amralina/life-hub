@@ -11,12 +11,13 @@ import { Switch } from '@/components/ui/Switch'
 import { cn } from '@/components/ui/cn'
 import { CANCEL_STATUS, SPHERE_CLASS, SPHERE_LABEL, STUDY_DEADLINE_TYPES, WORK_AREAS, WORK_PRIORITIES, WORK_STATUSES } from '@/lib/constants'
 import type { TablesUpdate } from '@/lib/db/types'
-import { addDaysISO, todayBerlin, type ISODate } from '@/lib/dates'
+import { addDaysISO, formatWeekdayDate, todayBerlin, type ISODate } from '@/lib/dates'
 import { formatTime, plural } from '@/lib/format'
 import { isItemOpen } from '@/lib/rules/items'
+import { waitingBackup } from '@/lib/rules/exams'
 import { readyBy } from '@/lib/rules/study'
-import { isTrackedStudy, studyDeadlines } from '@/lib/rules/tracker'
-import { useDeleteItem, useItem, useItems, useUpdateItem, type FullItem, type Item } from './api'
+import { isTrackedStudy, studyDeadlines, trackedDate } from '@/lib/rules/tracker'
+import { useDeleteItem, useItem, useItems, useUpdateItem, type FullItem, type Item, type ItemChange } from './api'
 import { restorePatch } from './donePatch'
 import { statusPatch } from './statusPatch'
 
@@ -45,11 +46,11 @@ export function ItemScreen() {
   }
   // the card of a deadline that stands for its steps (rule 45) opens under the same name as in the list
   const deadline = studyDeadlines(items.data ?? []).find((d) => d.item.id === id)
-  return <ItemForm key={item.data.id} item={{ ...item.data, title: deadline?.title ?? item.data.title }} steps={deadline?.steps.filter(isItemOpen) ?? []} named={deadline !== undefined && deadline.title !== item.data.title} sphere={item.data.sphere} />
+  return <ItemForm key={item.data.id} item={{ ...item.data, title: deadline?.title ?? item.data.title }} steps={deadline?.steps.filter(isItemOpen) ?? []} named={deadline !== undefined && deadline.title !== item.data.title} backup={waitingBackup(items.data ?? [], item.data.id)} sphere={item.data.sphere} />
 }
 
-/** `named`: the title is the short name rule 45 gives, not the stored one. */
-function ItemForm({ item, steps, named, sphere }: { item: FullItem; steps: Item[]; named: boolean; sphere: 'work' | 'study' }) {
+/** `named`: the title is the short name rule 45 gives, not the stored one; `backup`: the second exam date waiting for the result. */
+function ItemForm({ item, steps, named, backup, sphere }: { item: FullItem; steps: Item[]; named: boolean; backup: Item | null; sphere: 'work' | 'study' }) {
   const today = todayBerlin()
   const navigate = useNavigate()
   const toast = useToast()
@@ -116,9 +117,15 @@ function ItemForm({ item, steps, named, sphere }: { item: FullItem; steps: Item[
 
   const cancel = () => {
     const all = [item, ...steps]
-    const before = all.map((i) => ({ id: i.id, patch: restorePatch(i) }))
+    const before: ItemChange[] = all.map((i) => ({ id: i.id, patch: restorePatch(i) }))
+    const changes: ItemChange[] = all.map((i) => ({ id: i.id, patch: { status: CANCEL_STATUS[sphere], done_at: null } }))
+    // not going to the first date: the second one counts
+    if (backup) {
+      changes.push({ id: backup.id, patch: { is_fixed: true } })
+      before.push({ id: backup.id, patch: { is_fixed: false } })
+    }
     // a promise, not mutate's onSuccess: the card closes at once, and callbacks of an unmounted card do not run
-    update.mutateAsync(all.map((i) => ({ id: i.id, patch: { status: CANCEL_STATUS[sphere], done_at: null } }))).then(
+    update.mutateAsync(changes).then(
       () => toast({ text: 'Снято', actionLabel: 'Вернуть', onAction: () => update.mutate(before) }),
       () => {}, // useRejectedWrites says it
     )
@@ -150,6 +157,7 @@ function ItemForm({ item, steps, named, sphere }: { item: FullItem; steps: Item[
         today={today}
         none={{ label: 'Без срока', onSelect: () => setDate(null) }}
       />
+      {backup && trackedDate(backup) && <p className="m-0 text-cap text-ink2 tabular-nums">{`Запасной термин ${formatWeekdayDate(trackedDate(backup)!)} появится, если не сдашь или снимешь этот.`}</p>}
       {date && <TimeChoice value={time} onChange={setTime} options={['12:00', '23:59']} allDay="Без времени" />}
       {!isEvent && item.starts_on !== null && (
         <DateChoice label="Начать не раньше" value={startsOn} onChange={setStartsOn} options={[]} today={today} none={{ label: 'Когда угодно', onSelect: () => setStartsOn(null) }} />

@@ -6,7 +6,7 @@ const blank: Row = {
   type: null, status: null, priority: null, area: null, due_date: null, due_time: null, ready_by: null, starts_on: null, happens_on: null,
   happens_time: null, is_fixed: null, rollover_count: 0, week_id: null, hours_est: null, waiting_on: null, people: [], synergy: null, trap: null,
   data_status: null, next_step: null, outcome: null, source_id: null, done_at: null, sort_order: 0, updated_at: '2026-12-01T10:00:00Z',
-  series_id: null, step: null, notes: null, links: [],
+  backup_for: null, passed: null, result_ask_on: null, series_id: null, step: null, notes: null, links: [],
 }
 
 /**

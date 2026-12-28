@@ -142,6 +142,24 @@ test('база без status_since: список работает, порядо�
   await expect(page.getByText(/^в ревью/)).toHaveCount(0)
 })
 
+test('экзамен: «Сдала?» через пару дней, запасной термин — только если не сдала', async ({ page }) => {
+  const exam = (o: number) => ({ sphere: 'study', area: 'GLET', type: 'Тест', status: 'открыто', due_date: berlinDate(o) })
+  const rows = await mockBackend(page, [
+    { ...exam(-2), id: '20000000-0000-4000-8000-000000000001', title: 'GLET Test' },
+    { ...exam(20), title: 'GLET Test (запасной)', backup_for: '20000000-0000-4000-8000-000000000001', is_fixed: false },
+  ])
+  await mockLogin(page)
+  await expect(page.getByRole('heading', { name: 'GLET Test — сдала?' })).toBeVisible()
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Сдала', exact: true }).click()
+  await expect(page.getByRole('heading', { name: /сдала/ })).toHaveCount(0)
+  await expect.poll(() => rows.map((r) => [r.passed, r.status])).toEqual([[true, 'готово'], [null, 'снято']])
+  await page.getByRole('button', { name: 'Вернуть' }).click()
+  await page.getByRole('button', { name: 'Не сдала' }).click()
+  await expect(section(page, 'Дальше').getByRole('checkbox', { name: 'GLET Test (запасной)' })).toBeVisible()
+  await expect.poll(() => rows.map((r) => [r.passed, r.is_fixed])).toEqual([[false, null], [null, true]])
+})
+
 test('снять задачу и вернуть её', async ({ page }) => {
   const rows = await mockBackend(page, SAMPLE())
   await mockLogin(page)

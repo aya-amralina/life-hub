@@ -2,6 +2,7 @@ import { ERFOLG_TYPE, STUDY_DEADLINE_TYPES, type WorkStatus } from '../constants
 import { addDaysISO, daysBetween, formatWeekdayDate, todayBerlin, type ISODate } from '../dates'
 import { formatTime, plural } from '../format'
 import { BURNING_HORIZON_DAYS, countdown, isItemDone, isItemOpen, isUpcoming, type Chip, type ItemLike } from './items'
+import { withoutSatExams } from './exams.js'
 import { isWorkStalled } from './work'
 
 export type TrackerFilter = 'all' | 'work' | 'study'
@@ -19,6 +20,10 @@ export type TrackerItem = ItemLike & {
   updated_at: string
   /** when the item got its status; undefined while the base does not record it */
   status_since?: string | null
+  /** second exam date: the first attempt, its result and when to ask again (rule 46) */
+  backup_for?: string | null
+  passed?: boolean | null
+  result_ask_on?: ISODate | null
 }
 
 /** Exams and term papers matter even before their date is known. */
@@ -180,7 +185,7 @@ function doneLately<T extends TrackerItem>(list: readonly T[], today: ISODate): 
 
 /** Rule 43: the one list — missed, today, the next 7 days, later, without a date, long missed, done. Empty sections drop out. */
 export function trackerSections<T extends TrackerItem>(items: readonly T[], filter: TrackerFilter, today: ISODate): Section<T>[] {
-  const list = foldSteps(items).filter((i) => isTracked(i) && (filter === 'all' || i.sphere === filter))
+  const list = foldSteps(withoutSatExams(items, today)).filter((i) => isTracked(i) && (filter === 'all' || i.sphere === filter))
   const open = list.filter((i) => isItemOpen(i))
   const dated = open.filter((i) => trackedDate(i) !== null).sort(byDate)
   const inDays = (i: T) => daysBetween(today, trackedDate(i)!)
