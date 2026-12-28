@@ -5,7 +5,7 @@ import { trackedDate, trackerSections, type TrackerItem } from './tracker.js'
 export const REMIND_DAYS = 2
 const MAX_LINES = 8
 
-/** Rule 46: what the morning reminder is about — everything open in the list whose date is in REMIND_DAYS days. */
+/** Rule 47: what the morning reminder is about — everything open in the list whose date is in REMIND_DAYS days. */
 export function remindersDue<T extends TrackerItem>(items: readonly T[], today: ISODate): T[] {
   const day = addDaysISO(today, REMIND_DAYS)
   return trackerSections(items, 'all', today)

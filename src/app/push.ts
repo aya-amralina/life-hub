@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { isIOS, isStandalone } from './platform'
 
-/** Reminders on this device (rule 46). The browser holds the subscription, the base — its copy to send to. */
+/** Reminders on this device (rule 47). The browser holds the subscription, the base — its copy to send to. */
 export type PushState =
   | { kind: 'install' } // iOS gives notifications only to an app on the home screen
   | { kind: 'unsupported' }

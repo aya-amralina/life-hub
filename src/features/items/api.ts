@@ -37,16 +37,20 @@ export type Item = Pick<
   | 'series_id'
   | 'step'
 > & {
-  /** when the item got its status; undefined while the base has no such column (migration 0026 not applied yet) */
+  /** when the item got its status; undefined while the base has no such column (migration 0026; the next three — 0028) */
   status_since?: string | null
+  backup_for?: string | null
+  passed?: boolean | null
+  result_ask_on?: string | null
 }
 
 // List fields only: long texts (notes, links) are loaded on the item card. `outcome` is one line («что это дало»).
 const LIST_FIELDS =
   'id, sphere, title, type, status, priority, area, due_date, due_time, ready_by, starts_on, happens_on, happens_time, is_fixed, rollover_count, week_id, hours_est, waiting_on, people, synergy, trap, data_status, next_step, outcome, source_id, done_at, sort_order, updated_at, series_id, step'
 
-// Until migration 0026 is applied the column does not exist: the list is then read without it.
-let hasStatusSince = true
+// Until migrations 0026 and 0028 are applied their columns do not exist: the list is then read without them.
+const NEWER_FIELDS = [', status_since, backup_for, passed, result_ask_on', ', status_since', '']
+let newer = 0
 const isMissingColumn = (e: unknown) => (e as { code?: string } | null)?.code === '42703'
 
 export type FullItem = Tables<'items'>
@@ -72,15 +76,14 @@ export function useItems() {
   return useQuery({
     queryKey: itemKeys.all,
     queryFn: async (): Promise<Item[]> => {
-      if (hasStatusSince) {
+      for (;;) {
         try {
-          return await fetchItems(`${LIST_FIELDS}, status_since`)
+          return await fetchItems(LIST_FIELDS + NEWER_FIELDS[newer])
         } catch (e) {
-          if (!isMissingColumn(e)) throw e
-          hasStatusSince = false
+          if (!isMissingColumn(e) || newer === NEWER_FIELDS.length - 1) throw e
+          newer++
         }
       }
-      return fetchItems(LIST_FIELDS)
     },
   })
 }

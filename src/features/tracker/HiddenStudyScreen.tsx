@@ -80,7 +80,7 @@ function HiddenRow({ item }: { item: Item }) {
         <div lang="de" className="text-base [overflow-wrap:anywhere]">
           {item.title}
         </div>
-        <div className="text-cap text-ink2 tabular-nums">{[date && item.area, item.type, date && formatWeekdayDate(date)].filter(Boolean).join(' · ')}</div>
+        <div className="text-cap text-ink2 tabular-nums">{[date && item.area, item.type, item.backup_for && 'запасной термин', date && formatWeekdayDate(date)].filter(Boolean).join(' · ')}</div>
       </div>
       <Button variant="quiet" className="flex-none" aria-label={`Вернуть: ${item.title}`} onClick={bringBack}>
         Вернуть

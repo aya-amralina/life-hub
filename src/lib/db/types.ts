@@ -861,6 +861,9 @@ export type Database = {
           starts_on: string | null
           status: string | null
           status_since: string | null
+          backup_for: string | null
+          passed: boolean | null
+          result_ask_on: string | null
           step: string | null
           synergy: string | null
           title: string
@@ -899,6 +902,9 @@ export type Database = {
           starts_on?: string | null
           status?: string | null
           status_since?: string | null
+          backup_for?: string | null
+          passed?: boolean | null
+          result_ask_on?: string | null
           step?: string | null
           synergy?: string | null
           title: string
@@ -937,6 +943,9 @@ export type Database = {
           starts_on?: string | null
           status?: string | null
           status_since?: string | null
+          backup_for?: string | null
+          passed?: boolean | null
+          result_ask_on?: string | null
           step?: string | null
           synergy?: string | null
           title?: string

@@ -18,7 +18,7 @@ const HINT: Record<PushState['kind'], string> = {
   notReady: 'Отправка ещё не настроена на сервере.',
 }
 
-/** Настройки → Напоминания: on / off for this device and a trial notification (rule 46). */
+/** Настройки → Напоминания: on / off for this device and a trial notification (rule 47). */
 export function RemindersCard() {
   const qc = useQueryClient()
   const toast = useToast()

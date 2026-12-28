@@ -1,4 +1,4 @@
--- Life Hub · 0027 · reminders 2 days before a deadline (rule 46): Web Push to the installed app.
+-- Life Hub · 0027 · reminders 2 days before a deadline (rule 47): Web Push to the installed app.
 -- Every morning pg_cron finds the items of that day and pg_net hands them, with the devices, to the app's own
 -- function /api/push on Vercel, which applies the rules of the list and sends. That function never gets a key to the
 -- base. The one shared secret is made here (Vault «push_secret») and copied to Vercel as PUSH_SECRET.
@@ -39,7 +39,7 @@ create table if not exists private.push_requests (
 alter table private.push_requests enable row level security;
 
 -- When something is dated the given day (due_date, else happens_on — trackedDate in the app): the work of that day and
--- all study items, closed ones too. The steps of one assignment may lie on other days, and only the app's rules (42, 45)
+-- all study items, closed ones too. The steps of one assignment may lie on other days, and only the app's rules (42–46)
 -- know what is shown and which row stands for the assignment. Whole rows without the long texts: a column the rules
 -- start to use later comes along by itself.
 create or replace function private.push_items(uid uuid, on_day date)

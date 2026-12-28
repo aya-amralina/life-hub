@@ -87,27 +87,42 @@ describe('rule 43: sections', () => {
 
 describe('rule 45: one deadline instead of its steps', () => {
   const step = (title: string, p: Partial<TrackerItem> = {}) => study({ title, type: 'Задача', area: 'BSPrak', due_date: '2027-01-07', data_status: 'confirmed', sort_order: ++n, ...p })
-  it('the submission stands for all steps, the rest goes to the hidden list', () => {
+  const done = { status: 'готово', done_at: '2026-12-24T12:00:00Z' }
+  it('one short row, the steps go to the hidden list', () => {
     const rows = [step('A4 Interface — старт Fr 11.12: прочитать'), step('A4: Handler schreiben'), step('A4: финальный тест + submission'), step('Fragen sammeln')]
-    expect(keys(rows)).toEqual([['later', ['A4: финальный тест + submission']]])
+    expect(keys(rows)).toEqual([['later', ['BSPrak A4 Abgabe']]])
+    expect(studyDeadlines(rows)[0]!.item).toBe(rows[2])
     expect(hiddenStudy(rows).map((i) => i.title)).toEqual(['A4 Interface — старт Fr 11.12: прочитать', 'A4: Handler schreiben', 'Fragen sammeln'])
   })
-  it('without a submission step the last open one stands, named by the assignment', () => {
-    const [read, code] = [step('A5: прочитать'), step('A5: Scheduler', { status: 'готово', done_at: '2026-12-24T12:00:00Z' })]
-    expect(studyDeadlines([read, code])).toEqual([{ item: read, title: 'A5 — Abgabe', steps: [code] }])
-    expect(keys([read, code])).toEqual([['later', ['A5 — Abgabe']]])
+  it('steps on other days and of other types belong to the same assignment', () => {
+    const glet = { area: 'GLET', type: 'HA' }
+    const rows = [
+      step('Подготовить формулы', { ...glet, due_date: '2027-01-04' }), step('HA 3: решить задачи', { ...glet, due_date: '2027-01-06' }),
+      step('Hausaufgabe 3 abgeben', { ...glet, due_date: '2027-01-08' }), step('Kontrolle', { area: 'GLET', due_date: '2027-01-08' }),
+    ]
+    expect(studyDeadlines(rows)).toMatchObject([{ item: { id: rows[2]!.id }, title: 'GLET HA 3 Abgabe', steps: [{}, {}, {}] }])
+  })
+  it('without numbers: preparation goes to the next deadline of the subject, not further than two weeks', () => {
+    const ha = { area: 'GLET', type: 'HA' }
+    expect(keys([step('Решить задачи', { ...ha, due_date: '2027-01-06' }), step('Hausaufgabe', { ...ha, due_date: '2027-01-08' })])).toEqual([['later', ['GLET HA Abgabe']]])
+    expect(studyDeadlines([step('Решить задачи', { ...ha, due_date: '2027-01-06' }), step('Hausaufgabe', { ...ha, due_date: '2027-02-08' })])).toHaveLength(2)
+  })
+  it('without a submission step the last open one stands', () => {
+    const [read, code] = [step('A5: прочитать'), step('A5: Scheduler', done)]
+    expect(studyDeadlines([read, code])).toEqual([{ item: read, title: 'BSPrak A5 Abgabe', steps: [code] }])
   })
   it('a cancelled submission does not hide open steps', () => {
-    expect(keys([step('A6: lesen'), step('A6: Abgabe', { status: 'снято' })])).toEqual([['later', ['A6 — Abgabe']]])
+    const rows = [step('A6: lesen'), step('A6: Abgabe', { status: 'снято' })]
+    expect(studyDeadlines(rows)[0]!.item).toBe(rows[0])
   })
-  it('other subjects, days, types and assignments stay apart, so do items chosen by hand', () => {
+  it('other subjects and assignments, labs, tests and items chosen by hand stay apart', () => {
     const rows = [
-      step('A4: Abgabe'), step('A5: Abgabe'), step('A4: Checkpoint', { due_date: '2027-01-06' }), step('A4: Labor', { area: 'GLET' }),
+      step('A4: Abgabe'), step('A5: Abgabe'), step('A4: Checkpoint'), step('Lab 2', { area: 'GLET' }), step('HA 3 abgeben', { area: 'GLET', type: 'HA' }),
       step('A4 Test', { type: 'Тест' }), step('A4: wichtig', { is_fixed: true }),
       step('Online-HA 9 (Kap 17–18)', { type: 'HA', area: 'Analysis II' }), step('Online-HA 10 (Kap 19–20)', { type: 'HA', area: 'Analysis II' }),
     ]
-    expect(studyDeadlines(rows)).toEqual([])
-    expect(keys(rows)[0]![1]).toHaveLength(rows.length)
+    expect(studyDeadlines(rows).every((d) => d.steps.length === 0)).toBe(true)
+    expect(keys(rows)).toEqual([['later', ['BSPrak A4 Abgabe', 'BSPrak A5 Abgabe', 'A4: Checkpoint', 'Lab 2', 'HA 3 abgeben', 'A4 Test', 'A4: wichtig', 'Online-HA 9 (Kap 17–18)', 'Online-HA 10 (Kap 19–20)']]])
   })
 })
 

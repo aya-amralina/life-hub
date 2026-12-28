@@ -13,7 +13,7 @@ const item = (over: Partial<TrackerItem>): TrackerItem =>
   }) as TrackerItem
 const titles = (items: TrackerItem[]) => remindersDue(items, TODAY).map((i) => i.title)
 
-describe('rule 46: reminders 2 days before', () => {
+describe('rule 47: reminders 2 days before', () => {
   it('work, homework and exams of that day — not the day before or after', () => {
     expect(
       titles([
@@ -41,6 +41,12 @@ describe('rule 46: reminders 2 days before', () => {
   it('an assignment with several steps is one reminder (rule 45)', () => {
     const step = (title: string) => item({ title, area: 'BSPrak', type: 'Задача', data_status: 'confirmed', due_date: DAY })
     expect(remindersDue([step('A4 lesen'), step('A4 lösen'), step('A4 Abgabe')], TODAY)).toHaveLength(1)
+  })
+
+  it('a backup exam date waits silently until the first attempt is not passed (rule 46)', () => {
+    const backup = { title: 'Klausur', type: 'Экзамен', due_date: DAY, backup_for: 'first' }
+    expect(titles([item({ ...backup, is_fixed: false })])).toEqual([])
+    expect(titles([item({ ...backup, is_fixed: true })])).toEqual(['Klausur'])
   })
 
   it('the message: date, title, subject once, time; a single deadline opens its card', () => {
