@@ -40,12 +40,13 @@ python3 -m unittest discover scripts/import  # тесты парсеров им�
 ## Структура
 ```
 src/
-  main.tsx, App.tsx          # вход, роутер: /, /item/:id, /settings, /settings/hidden
+  main.tsx, App.tsx          # вход, роутер: /, /admission, /item/:id, /settings, /settings/hidden
   app/                       # провайдеры: QueryClient, auth, тема, офлайн-очередь
   components/ui/             # компоненты дизайн-системы (Button, Chip, Card, SegmentedTabs, CheckItem,
                              #   GroupHeader, MetaChip, StatusBadge, DateChoice, Fab, BottomSheet, Switch …)
   components/layout/         # AppShell (вход, офлайн-пилюля), ScreenHeader
   features/tracker/          # список дедлайнов, форма «+», «Скрыто из учёбы»
+  features/admission/        # «Допуск»: критерии предметов и сдачи (правило 47)
   features/items/            # карточка, api.ts (хуки TanStack Query), новые пункты
   features/settings, auth/
   lib/
@@ -196,3 +197,4 @@ GitHub (приватный `life-hub`, `main` = прод) → Vercel Hobby (пр
 - 2026-12-25: «Работа» по статусам (правило 44): `workSections`, `items.status_since` (миграция 0026, триггер `private.set_status_since`; повторный запуск безопасен — её можно выполнить в SQL Editor до `db push`). Пока колонки нет (ошибка 42703), список читается без неё, порядок в ревью — по `updated_at`, метки «в ревью N дней» нет. «Вернуть» — только через `restorePatch`: иначе задача в ревью теряет своё место.
 - 2026-12-28: задание учёбы — одна строка с коротким именем и дедлайном (правило 45, `studyDeadlines`): вычисляется при показе, в базе шаги и их названия остаются. `useUpdateItem` принимает и список правок — отметка, снятие и перенос идут на все шаги.
 - 2026-12-29: запасные термины экзаменов (правило 46, `rules/exams.ts`, миграция 0028: `backup_for`, `passed`, `result_ask_on`, без внешнего ключа — восстановление пишет `items` в любом порядке). Видимость — только через `is_fixed`: ожидающий запасной `false`, после «Не сдала» `true`, поэтому остальные правила о запасных не знают. Список читается и без колонок 0026 / 0028 (`NEWER_FIELDS`).
+- 2026-12-29: «Допуск» (правило 47, `rules/admission.ts`, миграция 0029: `course_criteria`, `course_submissions`) — отдельно от `items`: у сдач баллы, а названия пунктов учёбы разные. Результаты Аи — только в базе (репозиторий открыт), первое заполнение — SQL-файл вне git. До миграции страница пустая, а экспорт пропускает таблицы, которых нет (`isMissingTable`). Бэкап v8.

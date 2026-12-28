@@ -338,6 +338,128 @@ export type Database = {
           },
         ]
       }
+      course_criteria: {
+        Row: {
+          carried_points: number | null
+          clarify: string | null
+          course: string
+          created_at: string
+          id: string
+          item_pass_percent: number | null
+          kind: string
+          required: number | null
+          required_percent: number | null
+          rule: string | null
+          sort_order: number
+          source_id: string | null
+          title: string
+          total_points: number | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          carried_points?: number | null
+          clarify?: string | null
+          course: string
+          created_at?: string
+          id?: string
+          item_pass_percent?: number | null
+          kind: string
+          required?: number | null
+          required_percent?: number | null
+          rule?: string | null
+          sort_order?: number
+          source_id?: string | null
+          title: string
+          total_points?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          carried_points?: number | null
+          clarify?: string | null
+          course?: string
+          created_at?: string
+          id?: string
+          item_pass_percent?: number | null
+          kind?: string
+          required?: number | null
+          required_percent?: number | null
+          rule?: string | null
+          sort_order?: number
+          source_id?: string | null
+          title?: string
+          total_points?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      course_submissions: {
+        Row: {
+          created_at: string
+          criterion_id: string
+          due_date: string | null
+          due_time: string | null
+          id: string
+          in_sum: boolean
+          mandatory: boolean
+          max_points: number | null
+          optional: boolean
+          points: number | null
+          sort_order: number
+          source_id: string | null
+          status: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          criterion_id: string
+          due_date?: string | null
+          due_time?: string | null
+          id?: string
+          in_sum?: boolean
+          mandatory?: boolean
+          max_points?: number | null
+          optional?: boolean
+          points?: number | null
+          sort_order?: number
+          source_id?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          criterion_id?: string
+          due_date?: string | null
+          due_time?: string | null
+          id?: string
+          in_sum?: boolean
+          mandatory?: boolean
+          max_points?: number | null
+          optional?: boolean
+          points?: number | null
+          sort_order?: number
+          source_id?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "course_submissions_criterion_id_fkey"
+            columns: ["criterion_id"]
+            isOneToOne: false
+            referencedRelation: "course_criteria"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       daily_logs: {
         Row: {
           body_cream: boolean

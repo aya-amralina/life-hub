@@ -24,3 +24,9 @@ export async function fetchAllPages<T extends { id: string }>(page: (from: numbe
     from += data.length
   }
 }
+
+/** The base has no such table yet: its migration is not applied (PostgREST answers PGRST205, Postgres 42P01). */
+export function isMissingTable(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code
+  return code === 'PGRST205' || code === '42P01'
+}

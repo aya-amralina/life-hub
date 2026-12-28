@@ -30,6 +30,8 @@ export const BACKUP_TABLES = [
   'measurements',
   'core_sessions',
   'core_tests',
+  'course_criteria',
+  'course_submissions',
   'notes',
   'wishlist',
   'reviews',
@@ -42,21 +44,24 @@ export const BACKUP_FORMAT = 'life-hub-backup'
  * v2 (16.11.2026) adds `recurring` and the columns of operations that link to it; v3 (18.11.2026) adds `accounts`;
  * v4 (19.11.2026) adds «Кор» (`core_programs`, `core_sessions`, `core_tests`); v5 (19.11.2026) adds habits as data (`habits`,
  * `habit_plan`, `habit_marks`) and strength templates (`workout_templates`, `workout_queue`); v6 (19.11.2026) adds strength sessions
- * (`workout_sessions`); v7 (20.11.2026) adds series of items (`item_series`). Older files are still restored.
+ * (`workout_sessions`); v7 (20.11.2026) adds series of items (`item_series`);
+ * v8 (29.12.2026) adds the admission criteria (`course_criteria`, `course_submissions`). Older files are still restored.
  */
-export const BACKUP_VERSION = 7
+export const BACKUP_VERSION = 8
 
 /** Tables each readable version may hold. */
 const CORE: readonly string[] = ['core_programs', 'core_sessions', 'core_tests']
 const HABITS: readonly string[] = ['habits', 'habit_plan', 'habit_marks', 'workout_templates', 'workout_queue']
+const BEFORE_COURSES = BACKUP_TABLES.filter((t) => t !== 'course_criteria' && t !== 'course_submissions')
 const TABLES_OF_VERSION: Record<number, readonly string[]> = {
-  1: BACKUP_TABLES.filter((t) => t !== 'recurring' && t !== 'accounts' && !CORE.includes(t) && !HABITS.includes(t) && t !== 'workout_sessions' && t !== 'item_series'),
-  2: BACKUP_TABLES.filter((t) => t !== 'accounts' && !CORE.includes(t) && !HABITS.includes(t) && t !== 'workout_sessions' && t !== 'item_series'),
-  3: BACKUP_TABLES.filter((t) => !CORE.includes(t) && !HABITS.includes(t) && t !== 'workout_sessions' && t !== 'item_series'),
-  4: BACKUP_TABLES.filter((t) => !HABITS.includes(t) && t !== 'workout_sessions' && t !== 'item_series'),
-  5: BACKUP_TABLES.filter((t) => t !== 'workout_sessions' && t !== 'item_series'),
-  6: BACKUP_TABLES.filter((t) => t !== 'item_series'),
-  7: BACKUP_TABLES,
+  1: BEFORE_COURSES.filter((t) => t !== 'recurring' && t !== 'accounts' && !CORE.includes(t) && !HABITS.includes(t) && t !== 'workout_sessions' && t !== 'item_series'),
+  2: BEFORE_COURSES.filter((t) => t !== 'accounts' && !CORE.includes(t) && !HABITS.includes(t) && t !== 'workout_sessions' && t !== 'item_series'),
+  3: BEFORE_COURSES.filter((t) => !CORE.includes(t) && !HABITS.includes(t) && t !== 'workout_sessions' && t !== 'item_series'),
+  4: BEFORE_COURSES.filter((t) => !HABITS.includes(t) && t !== 'workout_sessions' && t !== 'item_series'),
+  5: BEFORE_COURSES.filter((t) => t !== 'workout_sessions' && t !== 'item_series'),
+  6: BEFORE_COURSES.filter((t) => t !== 'item_series'),
+  7: BEFORE_COURSES,
+  8: BACKUP_TABLES,
 }
 
 /**
@@ -76,6 +81,8 @@ export const TABLE_LABEL: Record<BackupTable, string> = {
   core_programs: 'Кор · программа',
   core_sessions: 'Кор · сессии',
   core_tests: 'Кор · тесты пальцами',
+  course_criteria: 'Допуск · критерии',
+  course_submissions: 'Допуск · сдачи',
   habits: 'Привычки и уход',
   habit_plan: 'План привычек',
   habit_marks: 'Отметки привычек',

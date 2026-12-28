@@ -2,6 +2,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { SAMPLE } from './helpers'
+import { mockAdmission } from './admissionMock'
 import { mockBackend, mockLogin } from './mockBackend'
 
 // Accessibility audit of every screen with data, light and dark: axe (WCAG 2.1 AA incl. contrast) and tap zones ≥ 44px.
@@ -15,6 +16,9 @@ const SCREENS: { name: string; go: (p: Page) => Promise<void> }[] = [
   { name: '«+» · учёба', go: async (p) => (await p.goto('/?show=study'), await p.getByRole('button', { name: 'Добавить', exact: true }).click()) },
   { name: 'Карточка · работа', go: async (p) => (await p.goto('/'), await p.getByText('Release Notes abgeben').click()) },
   { name: 'Карточка · учёба', go: async (p) => (await p.goto('/'), await p.getByText('Übungsblatt 9 abgeben').click()) },
+  { name: 'Допуск', go: async (p) => (await p.goto('/admission'), await p.getByRole('button', { name: /^Все сдачи/ }).first().click()) },
+  { name: 'Допуск · сдача', go: async (p) => (await p.goto('/admission'), await p.getByRole('button', { name: /^Все сдачи/ }).first().click(), await p.getByRole('button', { name: /^Blatt 1/ }).click()) },
+  { name: 'Допуск · критерий', go: async (p) => (await p.goto('/admission'), await p.getByRole('button', { name: /^Критерий:/ }).first().click()) },
   { name: 'Настройки', go: async (p) => void (await p.goto('/settings')) },
   { name: 'Скрыто из учёбы', go: async (p) => void (await p.goto('/settings/hidden')) },
 ]
@@ -41,6 +45,7 @@ async function smallTargets(page: Page): Promise<string[]> {
 
 test('доступность: контраст и роли (axe), зоны нажатия ≥ 44 px — светлая и тёмная', async ({ page }) => {
   await mockBackend(page, SAMPLE())
+  await mockAdmission(page)
   const report: string[] = []
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
