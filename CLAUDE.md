@@ -40,12 +40,13 @@ python3 -m unittest discover scripts/import  # тесты парсеров им�
 ## Структура
 ```
 src/
-  main.tsx, App.tsx          # вход, роутер: /, /item/:id, /settings, /settings/hidden
+  main.tsx, App.tsx          # вход, роутер: /, /admission, /item/:id, /settings, /settings/hidden
   app/                       # провайдеры: QueryClient, auth, тема, офлайн-очередь
   components/ui/             # компоненты дизайн-системы (Button, Chip, Card, SegmentedTabs, CheckItem,
                              #   GroupHeader, MetaChip, StatusBadge, DateChoice, Fab, BottomSheet, Switch …)
   components/layout/         # AppShell (вход, офлайн-пилюля), ScreenHeader
   features/tracker/          # список дедлайнов, форма «+», «Скрыто из учёбы»
+  features/admission/        # «Допуск»: критерии предметов и сдачи (правило 48)
   features/items/            # карточка, api.ts (хуки TanStack Query), новые пункты
   features/settings, auth/
   lib/
@@ -198,3 +199,4 @@ GitHub (приватный `life-hub`, `main` = прод) → Vercel Hobby (пр
 - 2026-12-28: задание учёбы — одна строка с коротким именем и дедлайном (правило 45, `studyDeadlines`): вычисляется при показе, в базе шаги и их названия остаются. `useUpdateItem` принимает и список правок — отметка, снятие и перенос идут на все шаги.
 - 2026-12-29: запасные термины экзаменов (правило 46, `rules/exams.ts`, миграция 0028: `backup_for`, `passed`, `result_ask_on`, без внешнего ключа — восстановление пишет `items` в любом порядке). Видимость — только через `is_fixed`: ожидающий запасной `false`, после «Не сдала» `true`, поэтому остальные правила о запасных не знают. Список читается и без колонок 0026 / 0028 (`NEWER_FIELDS`).
 - 2026-12-29: напоминания за 2 дня (правило 47, `rules/reminders.ts`, миграция 0027): `pg_cron` → `pg_net` → `api/push.ts` на Vercel → Web Push. Так secret key базы не нужен на Vercel, а правила 42–46 не дублируются в SQL: функция берёт `trackerSections`. Единственный секрет `PUSH_SECRET` (Vault `push_secret`): им подписан вызов, из него же выводятся ключи VAPID. Подписки — в схеме `private`, в бэкап не входят. В `lib/rules` и `lib`, до которых доходит `api/`, относительные импорты — с `.js` (иначе функция падает только на Vercel; проверяет `tests/unit/push.test.ts`). Зависимость `web-push` — шифрование и подпись по RFC 8291 / 8292.
+- 2026-12-29: «Допуск» (правило 48, `rules/admission.ts`, миграция 0029: `course_criteria`, `course_submissions`) — отдельно от `items`: у сдач баллы, а названия пунктов учёбы разные. Результаты Аи — только в базе (репозиторий открыт), первое заполнение — SQL-файл вне git. До миграции страница пустая, а экспорт пропускает таблицы, которых нет (`isMissingTable`). Бэкап v8.

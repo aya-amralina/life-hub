@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase'
-import { fetchAllPages } from '@/lib/paging'
+import { fetchAllPages, isMissingTable } from '@/lib/paging'
 import { BACKUP_FORMAT, BACKUP_TABLES, BACKUP_VERSION, RESTORE_CONFLICT, exportFileName, restoreRow, type Backup, type BackupTable, type Row } from '@/lib/backup'
 
 async function allRows(table: BackupTable): Promise<Row[]> {
@@ -17,7 +17,14 @@ async function allRows(table: BackupTable): Promise<Row[]> {
 /** Everything of the signed-in user (RLS: own rows only), in the backup format. */
 export async function exportAll(): Promise<Backup> {
   const tables: Backup['tables'] = {}
-  for (const t of BACKUP_TABLES) tables[t] = await allRows(t)
+  for (const t of BACKUP_TABLES) {
+    try {
+      tables[t] = await allRows(t)
+    } catch (e) {
+      // a table whose migration is not applied yet has nothing to save; it must not block the export of the rest
+      if (!isMissingTable(e)) throw e
+    }
+  }
   return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exported_at: new Date().toISOString(), tables }
 }
 

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Settings } from 'lucide-react'
+import { ChevronRight, GraduationCap, Settings } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { ScreenHeader } from '@/components/layout/ScreenHeader'
 import { BottomSheet } from '@/components/ui/BottomSheet'
@@ -74,6 +74,13 @@ export function TrackerScreen() {
       />
       <InstallHint compact />
       <SegmentedTabs label="Что показать" segments={FILTERS} value={filter} onChange={(v) => setParams(v === 'all' ? {} : { show: v }, { replace: true })} />
+      {filter !== 'work' && (
+        <Link to="/admission" className="flex min-h-12 items-center gap-2 rounded-xl border border-line bg-card px-4 text-ink no-underline active:bg-sub">
+          <GraduationCap size={20} strokeWidth={1.75} className="flex-none text-study" aria-hidden="true" />
+          <span className="flex-1 text-base">Допуск к экзаменам</span>
+          <ChevronRight size={20} strokeWidth={1.75} className="flex-none text-ink3" aria-hidden="true" />
+        </Link>
+      )}
       {items.isPending ? (
         <>
           <SkeletonCard />

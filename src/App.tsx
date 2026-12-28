@@ -12,6 +12,7 @@ import { TrackerScreen } from '@/features/tracker/TrackerScreen'
 // Everything but the list loads on first visit (own chunks): the app opens fast on the phone.
 const SettingsScreen = lazy(() => import('@/features/settings/SettingsScreen').then((m) => ({ default: m.SettingsScreen })))
 const HiddenStudyScreen = lazy(() => import('@/features/tracker/HiddenStudyScreen').then((m) => ({ default: m.HiddenStudyScreen })))
+const AdmissionScreen = lazy(() => import('@/features/admission/AdmissionScreen').then((m) => ({ default: m.AdmissionScreen })))
 const ItemScreen = lazy(() => import('@/features/items/ItemScreen').then((m) => ({ default: m.ItemScreen })))
 
 function Lazy({ page: Page }: { page: LazyExoticComponent<ComponentType> }) {
@@ -39,6 +40,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <TrackerScreen /> },
       { path: 'item/:id', element: <Lazy page={ItemScreen} /> },
+      { path: 'admission', element: <Lazy page={AdmissionScreen} /> },
       { path: 'settings', element: <Lazy page={SettingsScreen} /> },
       { path: 'settings/hidden', element: <Lazy page={HiddenStudyScreen} /> },
       // old addresses (/money, /study/tests …) lead to the list
