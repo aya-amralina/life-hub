@@ -158,3 +158,46 @@ test('отказ сервера не молчит: отметка возвращ
   await expect(page.getByText('Не сохранилось: сервер не принял изменение. На экране — то, что на сервере')).toBeVisible()
   await expect(box(page, 'Release Notes abgeben')).toHaveAttribute('aria-checked', 'false')
 })
+
+test('напоминания: включить, пробное, выключить', async ({ page }) => {
+  await mockBackend(page, SAMPLE())
+  const calls: string[] = []
+  await page.route('**/rest/v1/rpc/*', (route) => {
+    calls.push(`${new URL(route.request().url()).pathname.split('/').at(-1)} ${JSON.stringify(route.request().postDataJSON() ?? {})}`)
+    return route.fulfill({ status: 204 })
+  })
+  // the dev server has neither /api/push nor a service worker; the browser's push service is out of reach here
+  await page.route('**/api/push', (route) => route.fulfill({ json: { publicKey: 'AQID' } }))
+  await page.addInitScript(() => {
+    let sub: object | null = null
+    const pushManager = {
+      getSubscription: async () => sub,
+      subscribe: async () =>
+        (sub = {
+          endpoint: 'https://push.example/1',
+          options: { applicationServerKey: new Uint8Array([1, 2, 3]).buffer },
+          toJSON: () => ({ keys: { p256dh: 'p', auth: 'a' } }),
+          unsubscribe: async () => ((sub = null), true),
+        }),
+    }
+    const reg = { pushManager }
+    Object.defineProperty(navigator, 'serviceWorker', { value: { getRegistration: async () => reg, ready: Promise.resolve(reg), register: async () => reg, addEventListener() {} } })
+    Object.defineProperty(window, 'Notification', { value: { permission: 'default', requestPermission: async () => 'granted' } })
+    if (!('PushManager' in window)) Object.defineProperty(window, 'PushManager', { value: class {} })
+  })
+  await mockLogin(page)
+  await page.getByRole('link', { name: 'Настройки' }).click()
+  const toggle = page.getByRole('switch', { name: 'Напоминания о дедлайнах' })
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await page.getByRole('button', { name: 'Прислать пробное' }).click()
+  await expect(page.getByText('Отправлено — придёт через несколько секунд')).toBeVisible()
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
+  expect(calls).toEqual([
+    'save_push_subscription {"endpoint":"https://push.example/1","p256dh":"p","auth":"a"}',
+    'send_test_reminder {}',
+    'delete_push_subscription {"endpoint":"https://push.example/1"}',
+  ])
+})

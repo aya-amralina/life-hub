@@ -13,6 +13,7 @@ import { hiddenStudy } from '@/lib/rules/tracker'
 import { supabase } from '@/lib/supabase'
 import { BackupCard } from './BackupCard'
 import { InstallHint } from './InstallHint'
+import { RemindersCard } from './RemindersCard'
 
 const THEMES = [
   { value: 'system', label: 'Авто' },
@@ -40,6 +41,7 @@ export function SettingsScreen() {
           </Link>
         }
       />
+      <RemindersCard />
       <Card>
         <CardHeader title="Тема" />
         <SegmentedTabs
