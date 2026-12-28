@@ -1,13 +1,13 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { registerSW } from 'virtual:pwa-register'
 import { App } from './App'
+import { keepUpToDate } from './app/appUpdate'
 import { applyTheme, watchSystemTheme } from './app/theme'
 import './styles/index.css'
 
 applyTheme()
 watchSystemTheme()
-registerSW({ immediate: true })
+keepUpToDate()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

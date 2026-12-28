@@ -50,7 +50,8 @@ export function isTrackedStudy(i: Pick<TrackerItem, 'type' | 'due_date' | 'happe
 }
 
 /** Types whose plan is a chain of steps to one submission; tests, exams and Орга are separate events. */
-const STEP_TYPES: readonly string[] = ['Задача', 'HA']
+const TERM_PAPER = 'Hausarbeit'
+const STEP_TYPES: readonly string[] = ['Задача', 'HA', TERM_PAPER]
 /** Which assignment a step belongs to: «HA 9», «Übungsblatt 9», «A4». */
 const HOMEWORK = /(?<![\p{L}\d])(?:HA|Hausaufgabe|Übungsblatt|Blatt)\s?-?(\d+)(?![\p{L}\d])/iu
 const ASSIGNMENT = /(?<![\p{L}\d])(\p{Lu}{1,8})\s?-?(\d+)(?![\p{L}\d])/u
@@ -62,7 +63,8 @@ const OWN_EVENT = /(?<!\p{L})(lab|labor|checkpoint)(?!\p{L})/iu
 /** A preparation step without a number belongs to the next assignment of the subject this close. */
 const STEP_REACH_DAYS = 14
 
-function assignment(title: string): string | null {
+function assignment({ title, type }: TrackerItem): string | null {
+  if (type === TERM_PAPER) return TERM_PAPER
   const homework = HOMEWORK.exec(title)
   if (homework) return `HA ${homework[1]}`
   const m = ASSIGNMENT.exec(title)
@@ -76,7 +78,7 @@ export type Deadline<T> = { item: T; title: string; steps: T[] }
 type Group<T> = { code: string | null; items: T[]; date: ISODate }
 
 /**
- * Rule 45: a study assignment is one row, its name and its deadline. «Задача», HA and untyped items of one subject belong
+ * Rule 45: a study assignment is one row, its name and its deadline. «Задача», HA, Hausarbeit and untyped items of one subject belong
  * together when they carry one number («A4», «HA 3»), or are due the same day, or are preparation («решить», «lesen») for
  * the next deadline. The submission step stands for all, else the last open one. Two numbers never merge; labs,
  * checkpoints, tests, exams, Орга and items with an explicit choice on the card (`is_fixed`) stand on their own.
@@ -94,8 +96,9 @@ export function studyDeadlines<T extends TrackerItem>(items: readonly T[]): Dead
 function groupSteps<T extends TrackerItem>(list: readonly T[]): Group<T>[] {
   const groups = new Map<string, Group<T>>()
   for (const i of [...list].sort((a, b) => a.due_date!.localeCompare(b.due_date!) || a.sort_order - b.sort_order)) {
-    const code = assignment(i.title)
-    const key = code ?? i.due_date!
+    const code = assignment(i)
+    // a Hausarbeit has no number: rows of one day are one paper, another day may be another paper
+    const key = code === TERM_PAPER || code === null ? `${code} ${i.due_date!}` : code
     const group = groups.get(key) ?? { code, items: [], date: i.due_date! }
     group.items.push(i)
     group.date = i.due_date!
@@ -106,7 +109,7 @@ function groupSteps<T extends TrackerItem>(list: readonly T[]): Group<T>[] {
   // earliest first, so a chain of preparation days walks up to the deadline
   for (const g of all) {
     const target = all.find((o) => {
-      if (o === g || merged.has(o) || (g.code !== null && o.code !== null)) return false
+      if (o === g || merged.has(o) || (g.code !== null && o.code !== null && g.code !== o.code)) return false
       const days = daysBetween(g.date, o.date)
       if (days === 0) return g.code === null
       return days > 0 && days <= STEP_REACH_DAYS && g.items.every(isPreparation)
