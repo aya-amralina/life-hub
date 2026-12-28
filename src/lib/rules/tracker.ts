@@ -2,6 +2,7 @@ import { ERFOLG_TYPE, STUDY_DEADLINE_TYPES, type WorkStatus } from '../constants
 import { addDaysISO, daysBetween, formatWeekdayDate, todayBerlin, type ISODate } from '../dates'
 import { formatTime, plural } from '../format'
 import { BURNING_HORIZON_DAYS, countdown, isItemDone, isItemOpen, isUpcoming, type Chip, type ItemLike } from './items'
+import { withoutSatExams } from './exams.js'
 import { isWorkStalled } from './work'
 
 export type TrackerFilter = 'all' | 'work' | 'study'
@@ -19,6 +20,10 @@ export type TrackerItem = ItemLike & {
   updated_at: string
   /** when the item got its status; undefined while the base does not record it */
   status_since?: string | null
+  /** second exam date: the first attempt, its result and when to ask again (rule 46) */
+  backup_for?: string | null
+  passed?: boolean | null
+  result_ask_on?: ISODate | null
 }
 
 /** Exams and term papers matter even before their date is known. */
@@ -46,46 +51,82 @@ export function isTrackedStudy(i: Pick<TrackerItem, 'type' | 'due_date' | 'happe
 
 /** Types whose plan is a chain of steps to one submission; tests, exams and Орга are separate events. */
 const STEP_TYPES: readonly string[] = ['Задача', 'HA']
-/** «A4», «HA 9» in a title: which assignment a step belongs to. */
-const ASSIGNMENT = /(?<![\p{L}\d])\p{Lu}{1,8}\s?-?\d+(?![\p{L}\d])/u
+/** Which assignment a step belongs to: «HA 9», «Übungsblatt 9», «A4». */
+const HOMEWORK = /(?<![\p{L}\d])(?:HA|Hausaufgabe|Übungsblatt|Blatt)\s?-?(\d+)(?![\p{L}\d])/iu
+const ASSIGNMENT = /(?<![\p{L}\d])(\p{Lu}{1,8})\s?-?(\d+)(?![\p{L}\d])/u
 const SUBMISSION = /submission|abgabe|abgeben|einreichen|сда(ть|ча|ю)/i
+const PREPARATION =
+  /подготов|реш(ить|ать|ение)|разобрать|разбор|прочита|читать|посмотреть|начать|старт|повтор|сделать|написать|проверить|оформ|vorbereit|lesen|lösen|bearbeiten|rechnen|anfangen|wiederhol|durchgehen|schreiben/i
+/** Has its own date even inside an assignment. */
+const OWN_EVENT = /(?<!\p{L})(lab|labor|checkpoint)(?!\p{L})/iu
+/** A preparation step without a number belongs to the next assignment of the subject this close. */
+const STEP_REACH_DAYS = 14
 
-const assignment = (title: string) => ASSIGNMENT.exec(title)?.[0] ?? null
-const assignmentKey = (title: string) => assignment(title)?.replace(/[\s-]/g, '') ?? null
-
-export type Deadline<T> = { item: T; title: string; steps: T[] }
-
-/**
- * Rule 45: the steps of one assignment (same subject, type and deadline, «Задача» or HA) are one deadline. It is shown by
- * its submission step, or by the last open step, named «A4 — Abgabe». Two assignments due on one day stay apart, a step
- * without a number joins the first of them. An item with an explicit choice on its card (`is_fixed`) stands on its own.
- */
-export function studyDeadlines<T extends TrackerItem>(items: readonly T[]): Deadline<T>[] {
-  const days = new Map<string, T[]>()
-  for (const i of items) {
-    if (i.sphere !== 'study' || i.is_fixed !== null || i.type === null || !STEP_TYPES.includes(i.type) || i.due_date === null || !isTrackedStudy(i)) continue
-    const key = JSON.stringify([i.area, i.type, i.due_date])
-    days.set(key, [...(days.get(key) ?? []), i])
-  }
-  return [...days.values()].flatMap((day) => {
-    const sorted = [...day].sort((a, b) => a.sort_order - b.sort_order)
-    const first = sorted.map((i) => assignmentKey(i.title)).find((k) => k !== null) ?? null
-    const groups = new Map<string | null, T[]>()
-    for (const i of sorted) {
-      const key = assignmentKey(i.title) ?? first
-      groups.set(key, [...(groups.get(key) ?? []), i])
-    }
-    return [...groups.values()].filter((g) => g.length > 1).map(toDeadline)
-  })
+function assignment(title: string): string | null {
+  const homework = HOMEWORK.exec(title)
+  if (homework) return `HA ${homework[1]}`
+  const m = ASSIGNMENT.exec(title)
+  return m && `${m[1]}${m[1]!.length > 1 ? ' ' : ''}${m[2]}`
 }
 
-function toDeadline<T extends TrackerItem>(group: T[]): Deadline<T> {
-  const last = (test: (i: T) => boolean) => group.filter(test).at(-1)
+const isPreparation = (i: TrackerItem) => PREPARATION.test(i.title) && !SUBMISSION.test(i.title)
+
+/** `steps` — what is folded into `item`; `title` — how the list names it. */
+export type Deadline<T> = { item: T; title: string; steps: T[] }
+type Group<T> = { code: string | null; items: T[]; date: ISODate }
+
+/**
+ * Rule 45: a study assignment is one row, its name and its deadline. «Задача», HA and untyped items of one subject belong
+ * together when they carry one number («A4», «HA 3»), or are due the same day, or are preparation («решить», «lesen») for
+ * the next deadline. The submission step stands for all, else the last open one. Two numbers never merge; labs,
+ * checkpoints, tests, exams, Орга and items with an explicit choice on the card (`is_fixed`) stand on their own.
+ */
+export function studyDeadlines<T extends TrackerItem>(items: readonly T[]): Deadline<T>[] {
+  const subjects = new Map<string | null, T[]>()
+  for (const i of items) {
+    if (i.sphere !== 'study' || i.is_fixed !== null || i.due_date === null || !isTrackedStudy(i)) continue
+    if ((i.type !== null && !STEP_TYPES.includes(i.type)) || (OWN_EVENT.test(i.title) && !SUBMISSION.test(i.title))) continue
+    subjects.set(i.area, [...(subjects.get(i.area) ?? []), i])
+  }
+  return [...subjects.values()].flatMap((list) => groupSteps(list).map(toDeadline))
+}
+
+function groupSteps<T extends TrackerItem>(list: readonly T[]): Group<T>[] {
+  const groups = new Map<string, Group<T>>()
+  for (const i of [...list].sort((a, b) => a.due_date!.localeCompare(b.due_date!) || a.sort_order - b.sort_order)) {
+    const code = assignment(i.title)
+    const key = code ?? i.due_date!
+    const group = groups.get(key) ?? { code, items: [], date: i.due_date! }
+    group.items.push(i)
+    group.date = i.due_date!
+    groups.set(key, group)
+  }
+  const all = [...groups.values()].sort((a, b) => a.date.localeCompare(b.date))
+  const merged = new Set<Group<T>>()
+  // earliest first, so a chain of preparation days walks up to the deadline
+  for (const g of all) {
+    const target = all.find((o) => {
+      if (o === g || merged.has(o) || (g.code !== null && o.code !== null)) return false
+      const days = daysBetween(g.date, o.date)
+      if (days === 0) return g.code === null
+      return days > 0 && days <= STEP_REACH_DAYS && g.items.every(isPreparation)
+    })
+    if (!target) continue
+    target.items.unshift(...g.items)
+    target.code ??= g.code
+    merged.add(g)
+  }
+  return all.filter((g) => !merged.has(g))
+}
+
+function toDeadline<T extends TrackerItem>({ code, items }: Group<T>): Deadline<T> {
+  const last = (test: (i: T) => boolean) => items.filter(test).at(-1)
   const alive = (i: T) => isItemOpen(i) || isItemDone(i)
-  const submission = last((i) => alive(i) && SUBMISSION.test(i.title))
-  const item = submission ?? last((i) => isItemOpen(i)) ?? last(alive) ?? group.at(-1)!
-  const name = group.map((i) => assignment(i.title)).find((a) => a !== null)
-  return { item, title: submission || !name ? item.title : `${name} — Abgabe`, steps: group.filter((i) => i !== item) }
+  const item = last((i) => alive(i) && SUBMISSION.test(i.title)) ?? last((i) => isItemOpen(i)) ?? last(alive) ?? items.at(-1)!
+  // a title that already is the name of the assignment stays: «Online-HA 9 (Kap 17–18)»
+  const plain = items.length === 1 && !isPreparation(item) && !(item.type === 'Задача' && code !== null)
+  const name = code ?? (items.some((i) => i.type === 'HA') ? 'HA' : null)
+  return { item, title: plain ? item.title : [item.area, name, 'Abgabe'].filter(Boolean).join(' '), steps: items.filter((i) => i !== item) }
 }
 
 /** The list with every chain of steps replaced by its one deadline. */
@@ -144,7 +185,7 @@ function doneLately<T extends TrackerItem>(list: readonly T[], today: ISODate): 
 
 /** Rule 43: the one list — missed, today, the next 7 days, later, without a date, long missed, done. Empty sections drop out. */
 export function trackerSections<T extends TrackerItem>(items: readonly T[], filter: TrackerFilter, today: ISODate): Section<T>[] {
-  const list = foldSteps(items).filter((i) => isTracked(i) && (filter === 'all' || i.sphere === filter))
+  const list = foldSteps(withoutSatExams(items, today)).filter((i) => isTracked(i) && (filter === 'all' || i.sphere === filter))
   const open = list.filter((i) => isItemOpen(i))
   const dated = open.filter((i) => trackedDate(i) !== null).sort(byDate)
   const inDays = (i: T) => daysBetween(today, trackedDate(i)!)
