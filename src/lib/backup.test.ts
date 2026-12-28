@@ -19,12 +19,13 @@ describe('backup', () => {
     expect(parseBackup(JSON.stringify(backup)).ok).toBe(true)
     expect(parseBackup('nope')).toEqual({ ok: false, reason: 'Это не JSON-файл.' })
     expect(parseBackup('{"format":"x"}')).toEqual({ ok: false, reason: 'Это не экспорт Life Hub.' })
-    expect(parseBackup(JSON.stringify({ ...backup, version: 8 }))).toEqual({ ok: false, reason: 'Версия файла 8 — читаются версии 1–7.' })
+    expect(parseBackup(JSON.stringify({ ...backup, version: 9 }))).toEqual({ ok: false, reason: 'Версия файла 9 — читаются версии 1–8.' })
     expect(parseBackup(JSON.stringify({ ...backup, tables: { secrets: [] } }))).toEqual({ ok: false, reason: 'Неизвестная таблица «secrets».' })
     expect(parseBackup(JSON.stringify({ ...backup, tables: { items: [{ title: 'no id' }] } })).ok).toBe(false)
   })
   it('v5 carries habits and workouts; a v4 file is read without them; marks restore before days, by their natural key', () => {
-    expect(BACKUP_VERSION).toBe(7)
+    expect(BACKUP_VERSION).toBe(8)
+    expect(parseBackup(JSON.stringify({ ...backup, version: 7, tables: { course_criteria: [{ id: 'c1' }] } }))).toEqual({ ok: false, reason: 'Неизвестная таблица «course_criteria».' })
     expect(parseBackup(JSON.stringify({ ...backup, version: 6, tables: { item_series: [{ id: 's1' }] } }))).toEqual({ ok: false, reason: 'Неизвестная таблица «item_series».' })
     expect(parseBackup(JSON.stringify({ ...backup, version: 5, tables: { workout_sessions: [{ id: 'w1' }] } }))).toEqual({ ok: false, reason: 'Неизвестная таблица «workout_sessions».' })
     const v4 = { ...backup, version: 4 }
