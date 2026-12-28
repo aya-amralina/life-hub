@@ -61,6 +61,10 @@ export default defineConfig(({ mode }) => {
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/auth\//, /^\/api\//],
           cleanupOutdatedCaches: true,
+          // the plugin sets these for `autoUpdate` only when it injects the registration itself; without them a new
+          // version waits until every window of the app is closed, which on iOS can take days
+          skipWaiting: true,
+          clientsClaim: true,
         },
       }),
     ],

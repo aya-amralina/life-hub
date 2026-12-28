@@ -111,6 +111,17 @@ describe('rule 45: one deadline instead of its steps', () => {
     const [read, code] = [step('A5: прочитать'), step('A5: Scheduler', done)]
     expect(studyDeadlines([read, code])).toEqual([{ item: read, title: 'BSPrak A5 Abgabe', steps: [code] }])
   })
+  it('a Hausarbeit without a number: rows of one day are one paper, a numbered HA of that day stays apart', () => {
+    const paper = { type: 'Hausarbeit', area: 'GLET', due_date: '2027-01-08' }
+    const rows = [
+      study({ ...paper, title: 'Hausarbeit (единственная HA, bis 15 P) — Ausgabe Fr 27.11: прочитать, поделить части в группе' }),
+      study({ ...paper, title: 'Hausarbeit — финал, сверка с группой (готово к Sa 02.01)' }),
+      study({ ...paper, title: 'Hausarbeit: одна PDF (иначе = nicht abgegeben) → загрузка' }),
+      study({ ...paper, type: 'HA', title: 'HA 3' }),
+      study({ ...paper, title: 'Hausarbeit 2', due_date: '2027-02-20' }),
+    ]
+    expect(studyDeadlines(rows).map((d) => [d.title, d.steps.length])).toEqual([['GLET Hausarbeit Abgabe', 2], ['HA 3', 0], ['Hausarbeit 2', 0]])
+  })
   it('a cancelled submission does not hide open steps', () => {
     const rows = [step('A6: lesen'), step('A6: Abgabe', { status: 'снято' })]
     expect(studyDeadlines(rows)[0]!.item).toBe(rows[0])
