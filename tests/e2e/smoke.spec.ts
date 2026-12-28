@@ -9,7 +9,7 @@ const NEEDS = 'needs VITE_SUPABASE_URL (real project), LIFEHUB_TEST_EMAIL, LIFEH
 test('login screen', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveURL(/\/login$/)
-  await expect(page.getByRole('heading', { name: 'Life Hub' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'On Time' })).toBeVisible()
 
   // Password managers (iPhone Keychain) rely on these hints.
   await expect(page.getByLabel('E-mail')).toHaveAttribute('autocomplete', 'username')

@@ -122,7 +122,7 @@ export function parseBackup(text: string): { ok: true; backup: Backup } | { ok: 
     return { ok: false, reason: 'Это не JSON-файл.' }
   }
   const b = data as Partial<Backup>
-  if (!b || b.format !== BACKUP_FORMAT) return { ok: false, reason: 'Это не экспорт Life Hub.' }
+  if (!b || b.format !== BACKUP_FORMAT) return { ok: false, reason: 'Это не экспорт On Time.' }
   const known = typeof b.version === 'number' ? TABLES_OF_VERSION[b.version] : undefined
   if (!known) return { ok: false, reason: `Версия файла ${String(b.version)} — читаются версии 1–${BACKUP_VERSION}.` }
   if (!b.tables || typeof b.tables !== 'object') return { ok: false, reason: 'В файле нет таблиц.' }

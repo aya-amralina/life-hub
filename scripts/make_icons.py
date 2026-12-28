@@ -1,50 +1,59 @@
-"""Generate PWA icons: ink square with four sphere-coloured dots (money, work, study, body).
+"""Generate the icons of On Time: a ring of time that has almost run out, with a check inside.
 
 Run: python3 scripts/make_icons.py  → public/icons/*.png + favicon.svg
+After a change raise ?v= in index.html and vite.config.ts: phones keep an icon cached by its address.
 """
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
 OUT = Path(__file__).resolve().parent.parent / "public" / "icons"
-INK = (34, 32, 28)
-DOTS = [(0x5E, 0x8C, 0x6A), (0x5A, 0x7D, 0xB0), (0x8A, 0x79, 0xBE), (0xCC, 0x7F, 0x66)]  # money work study body
+INK, TRACK, TIME, CHECK = "#22201C", "#45413A", "#B2A3E2", "#F6F4EF"
+GRID = 180  # the drawing below is in a 180 × 180 grid; it stays inside the 80% safe zone of maskable icons
+CENTER, RADIUS, STROKE = 90, 52, 15
+TICK = [(68, 92), (84, 108), (114, 74)]
 SS = 4  # supersampling
 
 
-def render(size: int, content_ratio: float, rounded: bool) -> Image.Image:
-    big = size * SS
-    img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+def render(size: int) -> Image.Image:
+    k = size * SS / GRID
+    img = Image.new("RGB", (size * SS, size * SS), INK)
     d = ImageDraw.Draw(img)
-    if rounded:
-        d.rounded_rectangle((0, 0, big - 1, big - 1), radius=int(big * 0.22), fill=INK)
-    else:
-        d.rectangle((0, 0, big, big), fill=INK)
-    area = big * content_ratio
-    r = area * 0.19  # dot radius
-    gap = area * 0.12
-    total = 4 * r + gap
-    x0 = (big - total) / 2
-    for i, color in enumerate(DOTS):
-        cx = x0 + r + (i % 2) * (2 * r + gap)
-        cy = x0 + r + (i // 2) * (2 * r + gap)
-        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=color)
+
+    def dot(x: float, y: float, color: str) -> None:
+        r = STROKE / 2
+        d.ellipse([v * k for v in (x - r, y - r, x + r, y + r)], fill=color)
+
+    outer = RADIUS + STROKE / 2
+    box = [v * k for v in (CENTER - outer, CENTER - outer, CENTER + outer, CENTER + outer)]
+    width = round(STROKE * k)
+    d.arc(box, 0, 360, fill=TRACK, width=width)
+    d.arc(box, -90, 180, fill=TIME, width=width)  # from the top clockwise, three quarters
+    dot(CENTER, CENTER - RADIUS, TIME)
+    dot(CENTER - RADIUS, CENTER, TIME)
+    d.line([(x * k, y * k) for x, y in TICK], fill=CHECK, width=width)
+    for x, y in TICK:
+        dot(x, y, CHECK)
     return img.resize((size, size), Image.LANCZOS)
+
+
+def favicon() -> str:
+    tick = "M" + "L".join(f"{x} {y}" for x, y in TICK)
+    top, left = CENTER - RADIUS, CENTER - RADIUS
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {GRID} {GRID}"><rect width="{GRID}" height="{GRID}" rx="40" fill="{INK}"/>'
+        f'<g fill="none" stroke-width="{STROKE}" stroke-linecap="round" stroke-linejoin="round">'
+        f'<circle cx="{CENTER}" cy="{CENTER}" r="{RADIUS}" stroke="{TRACK}"/>'
+        f'<path d="M{CENTER} {top}A{RADIUS} {RADIUS} 0 1 1 {left} {CENTER}" stroke="{TIME}"/>'
+        f'<path d="{tick}" stroke="{CHECK}"/></g></svg>\n'
+    )
 
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    render(192, 0.62, rounded=False).save(OUT / "icon-192.png")
-    render(512, 0.62, rounded=False).save(OUT / "icon-512.png")
-    render(512, 0.5, rounded=False).save(OUT / "icon-maskable-512.png")  # inside the 80% safe zone
-    render(180, 0.62, rounded=False).convert("RGB").save(OUT / "apple-touch-icon.png")
-    dots = "".join(
-        f'<circle cx="{11 + (i % 2) * 10}" cy="{11 + (i // 2) * 10}" r="4" fill="#{c[0]:02X}{c[1]:02X}{c[2]:02X}"/>'
-        for i, c in enumerate(DOTS)
-    )
-    (OUT / "favicon.svg").write_text(
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#22201C"/>{dots}</svg>\n'
-    )
+    for name, size in (("icon-192", 192), ("icon-512", 512), ("icon-maskable-512", 512), ("apple-touch-icon", 180)):
+        render(size).save(OUT / f"{name}.png")
+    (OUT / "favicon.svg").write_text(favicon())
     print("icons written:", sorted(p.name for p in OUT.iterdir()))
 
 

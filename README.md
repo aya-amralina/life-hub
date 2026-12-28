@@ -1,4 +1,4 @@
-# Life Hub
+# On Time (life-hub)
 
 Личное PWA — трекер дедлайнов по работе и учёбе. Один пользователь, 0 € в месяц.
 Стек: Vite + React + TypeScript, Tailwind, Supabase (Postgres + Auth + RLS), Vercel. Подробно — `docs/SPEC.md`, план — `docs/PLAN.md`, правила проекта — `CLAUDE.md`.
@@ -93,6 +93,8 @@ npm run db:types                         # обновить src/lib/db/types.ts
 2. SQL Editor: `select decrypted_secret from vault.decrypted_secrets where name = 'push_secret';` → скопировать значение.
 3. Vercel → life-hub → Settings → Environment Variables → `PUSH_SECRET` = это значение (Production), затем Redeploy.
 4. На телефоне: приложение с экрана «Домой» → Настройки → «Напоминания» → «Прислать пробное».
+
+После удаления приложения с экрана «Домой» и новой установки (например, ради нового имени или иконки) войди и включи напоминания заново: iPhone удаляет подписку вместе с приложением.
 
 Не приходит — SQL Editor: `select status_code, content from net._http_response order by id desc limit 5;` (хранится 6 часов). 401 — секреты не совпадают, 503 — `PUSH_SECRET` не задан, `failed` — код ответа Apple / Google.
 

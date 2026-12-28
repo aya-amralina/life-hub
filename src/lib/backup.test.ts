@@ -18,7 +18,7 @@ describe('backup', () => {
   it('parses its own format and explains what is wrong otherwise', () => {
     expect(parseBackup(JSON.stringify(backup)).ok).toBe(true)
     expect(parseBackup('nope')).toEqual({ ok: false, reason: 'Это не JSON-файл.' })
-    expect(parseBackup('{"format":"x"}')).toEqual({ ok: false, reason: 'Это не экспорт Life Hub.' })
+    expect(parseBackup('{"format":"x"}')).toEqual({ ok: false, reason: 'Это не экспорт On Time.' })
     expect(parseBackup(JSON.stringify({ ...backup, version: 9 }))).toEqual({ ok: false, reason: 'Версия файла 9 — читаются версии 1–8.' })
     expect(parseBackup(JSON.stringify({ ...backup, tables: { secrets: [] } }))).toEqual({ ok: false, reason: 'Неизвестная таблица «secrets».' })
     expect(parseBackup(JSON.stringify({ ...backup, tables: { items: [{ title: 'no id' }] } })).ok).toBe(false)

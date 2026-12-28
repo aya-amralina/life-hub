@@ -5,7 +5,7 @@ export function authMessage(err: { message?: string; status?: number; code?: str
   if (err.status === 429 || err.code === 'over_email_send_rate_limit' || m.includes('rate limit') || m.includes('security purposes'))
     return 'Слишком часто. Подожди немного и попробуй снова.'
   if (err.code === 'otp_disabled' || err.code === 'signup_disabled' || m.includes('signups not allowed'))
-    return 'Этот адрес не подключён к Life Hub.'
+    return 'Этот адрес не подключён к On Time.'
   if (m.includes('fetch') || m.includes('network')) return 'Нет сети. Попробуй, когда появится связь.'
   return 'Не получилось. Попробуй ещё раз.'
 }
