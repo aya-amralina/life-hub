@@ -6,7 +6,7 @@ self.addEventListener('push', (event) => {
   } catch {
     // iOS takes the permission away for a push that shows nothing
   }
-  const { title = 'Life Hub', navigate = '/', ...options } = n
+  const { title = 'On Time', navigate = '/', ...options } = n
   event.waitUntil(self.registration.showNotification(title, { icon: '/icons/icon-192.png', ...options, data: { url: navigate } }))
 })
 

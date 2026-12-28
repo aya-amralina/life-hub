@@ -12,7 +12,7 @@ describe('authMessage', () => {
     expect(authMessage({ code: 'over_email_send_rate_limit' })).toMatch(/Слишком часто/)
   })
   it('unknown address for the magic link (signups disabled)', () => {
-    expect(authMessage({ code: 'otp_disabled', message: 'Signups not allowed for otp' })).toBe('Этот адрес не подключён к Life Hub.')
+    expect(authMessage({ code: 'otp_disabled', message: 'Signups not allowed for otp' })).toBe('Этот адрес не подключён к On Time.')
   })
   it('network', () => {
     expect(authMessage({ message: 'Failed to fetch' })).toMatch(/Нет сети/)
