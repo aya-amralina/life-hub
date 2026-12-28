@@ -30,6 +30,7 @@ npm run check:keys           # то же со стороны скрипта им
 | `VITE_SUPABASE_URL` | `.env.local`, Vercel | адрес проекта Supabase |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | `.env.local`, Vercel | публичный ключ `sb_publishable_…` (данные защищены RLS) |
 | `SUPABASE_SECRET_KEY` | **только** `.env.local` | секретный ключ `sb_secret_…`: импорт из Excel и тесты; никогда во фронтенд, в `VITE_*` или в git |
+| `PUSH_SECRET` | **только** Vercel (Production) | общий секрет с базой для напоминаний, копия `push_secret` из Vault; никогда в `VITE_*` или в git |
 | `LIFEHUB_EMAIL` | `.env.local` | твоя настоящая почта: импорт пишет данные этому пользователю, `check:keys` проверяет, что он есть. Тесты под ним не входят |
 | `LIFEHUB_TEST_EMAIL` | `.env.local` | почта отдельного тестового пользователя; должна отличаться от `LIFEHUB_EMAIL` |
 | `LIFEHUB_TEST_PASSWORD` | **только** `.env.local` | пароль тестового пользователя; никогда в git |
@@ -82,6 +83,18 @@ npm run db:types                         # обновить src/lib/db/types.ts
 - `SUPABASE_PUBLISHABLE_KEY` — как `VITE_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_…`, не secret key).
 
 Проверка: Actions → keep-alive → Run workflow → зелёный прогон и в логе `ping → 1`. GitHub отключает расписание в репозитории без коммитов 60 дней — если такое случится, придёт письмо, включить снова там же.
+
+## Напоминания (Web Push)
+
+База раз в утро (`pg_cron`, миграция 0027) отправляет пункты и устройства функции `api/push.ts` на Vercel, та — уведомление через Apple / Google. Доступа к базе у функции нет; общий секрет один.
+
+Настройка один раз:
+1. Применить миграцию `20261229090000_deadline_reminders.sql` (`npm run db:push` или SQL Editor).
+2. SQL Editor: `select decrypted_secret from vault.decrypted_secrets where name = 'push_secret';` → скопировать значение.
+3. Vercel → life-hub → Settings → Environment Variables → `PUSH_SECRET` = это значение (Production), затем Redeploy.
+4. На телефоне: приложение с экрана «Домой» → Настройки → «Напоминания» → «Прислать пробное».
+
+Не приходит — SQL Editor: `select status_code, content from net._http_response order by id desc limit 5;` (хранится 6 часов). 401 — секреты не совпадают, 503 — `PUSH_SECRET` не задан, `failed` — код ответа Apple / Google.
 
 ## Без сети
 

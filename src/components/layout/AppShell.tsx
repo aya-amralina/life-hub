@@ -4,6 +4,7 @@ import { Navigate, Outlet } from 'react-router'
 import { useAuth } from '@/app/authContext'
 import { flush, usePendingChanges } from '@/app/offlineQueue'
 import { useOnline } from '@/app/online'
+import { useKeepReminders } from '@/app/push'
 import { useRejectedWrites } from '@/app/rejectedWrites'
 import { useToast } from '@/app/toastContext'
 import { OfflinePill, SkeletonCard } from '@/components/ui/Feedback'
@@ -28,6 +29,7 @@ export function AppShell() {
 function Shell() {
   // a failed write is never silent
   useRejectedWrites()
+  useKeepReminders()
   const online = useOnline()
   const pending = usePendingChanges()
   const qc = useQueryClient()
