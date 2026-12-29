@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hiddenStudy, isTracked, isTrackedStudy, reviewChip, studyDeadlines, trackerChip, trackerSections, workSections, type TrackerItem } from './tracker'
+import { hiddenStudy, isQueueSection, isTracked, isTrackedStudy, queueLane, reviewChip, studyDeadlines, trackerChip, trackerSections, workSections, type TrackerItem } from './tracker'
 
 const TODAY = '2026-12-25'
 let n = 0
@@ -197,5 +197,27 @@ describe('rule 44: work by status', () => {
     expect(reviewChip(item({ status: 'Im Review', status_since: `${TODAY}T06:00:00Z` }), TODAY)?.text).toBe('в ревью с сегодня')
     expect(reviewChip(item({ status: 'Im Review' }), TODAY)).toBeNull()
     expect(reviewChip(item({ status: 'Offen', status_since: '2026-12-20T10:00:00Z' }), TODAY)).toBeNull()
+  })
+})
+
+describe('rule 49: the order by hand in the sections', () => {
+  const placed = (title: string, sort_order: number, p: Partial<TrackerItem> = {}) => item({ title, sort_order, status: 'Offen', ...p })
+  it('by status: placed first, then the automatic order; the review queue and near deadlines ignore it', () => {
+    const rows = [
+      placed('due', 0, { due_date: '2027-02-01' }), placed('high', 0, { priority: 'Hoch' }), placed('second', -10), placed('first', -20),
+      placed('r-new', -5, { status: 'Im Review', status_since: '2026-12-24T10:00:00Z' }), placed('r-old', 0, { status: 'Im Review', status_since: '2026-12-10T10:00:00Z' }),
+      placed('tomorrow', -30, { due_date: '2026-12-26' }), placed('today', 0, { due_date: TODAY }),
+    ]
+    expect(workSections(rows, TODAY).map((s) => s.items.map((i) => i.title))).toEqual([['today', 'tomorrow'], ['r-old', 'r-new'], ['first', 'second', 'due', 'high']])
+  })
+  it('without a date: idle tasks stay last even when placed, and only among themselves', () => {
+    const rows = [placed('parked', -30, { status: 'Geparkt' }), placed('waiting', 0, { status: 'Wartet auf Antwort' }), placed('wip', 0, { status: 'In Arbeit' }), placed('mine', -10)]
+    const [s] = trackerSections(rows, 'all', TODAY)
+    expect(s!.items.map((i) => i.title)).toEqual(['mine', 'wip', 'parked', 'waiting'])
+    expect(s!.items.map((i) => queueLane('undated', i, TODAY))).toEqual([0, 0, 1, 1])
+  })
+  it('only sections without their own order can be rearranged', () => {
+    expect((['undated', 'Offen', 'Geparkt'] as const).every(isQueueSection)).toBe(true)
+    expect((['soon', 'late', 'today', 'week', 'later', 'Im Review', 'done'] as const).some(isQueueSection)).toBe(false)
   })
 })

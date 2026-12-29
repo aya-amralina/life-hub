@@ -114,10 +114,22 @@ export function useCreateItem() {
 
 export type ItemChange = { id: string; patch: TablesUpdate<'items'> }
 
+const REORDER = ['items', 'reorder']
+
 /** Patch an item, or several at once (a deadline with its steps). Optimistic: the list updates instantly, rolls back on error. */
 export function useUpdateItem() {
+  return useItemPatches()
+}
+
+/** New places in the queue (rule 49). One move at a time: two quick ones must not reach the server in the wrong order. */
+export function useReorderItems() {
+  return useItemPatches({ mutationKey: REORDER, scope: { id: 'items-reorder' } })
+}
+
+function useItemPatches(options: { mutationKey?: string[]; scope?: { id: string } } = {}) {
   const qc = useQueryClient()
   return useMutation({
+    ...options,
     mutationFn: async (change: ItemChange | ItemChange[]) => {
       for (const { id, patch } of [change].flat()) await write({ table: 'items', action: 'update', id, values: patch })
     },
@@ -149,7 +161,11 @@ export function useUpdateItem() {
       if (ctx?.prev) qc.setQueryData(itemKeys.all, ctx.prev)
       for (const one of ctx?.prevOnes ?? []) qc.setQueryData(itemKeys.one(one.id), one)
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: itemKeys.all }),
+    onSettled: () => {
+      // moves still on their way: reading now would flash the old order, the last one reads
+      if (options.mutationKey && qc.isMutating({ mutationKey: REORDER }) > 1) return
+      return qc.invalidateQueries({ queryKey: itemKeys.all })
+    },
   })
 }
 

@@ -17,9 +17,10 @@ import { StatusSheet } from './StatusSheet'
 /**
  * One deadline: checkbox, title, where it belongs and its date. Tap opens the card, swipe right — done; the mark on the
  * right of a work task changes its status. `showStatus` is off where the section already names it. `steps` are the steps
- * folded into this deadline (rule 45): they close and come back with it.
+ * folded into this deadline (rule 45): they close and come back with it. A `movable` row is lifted by a long press
+ * (SortableList), elsewhere it opens the card.
  */
-export function TrackerRow({ item, today, steps = [], showStatus = true }: { item: Item; today: ISODate; steps?: Item[]; showStatus?: boolean }) {
+export function TrackerRow({ item, today, steps = [], showStatus = true, movable = false }: { item: Item; today: ISODate; steps?: Item[]; showStatus?: boolean; movable?: boolean }) {
   const [picking, setPicking] = useState(false)
   const navigate = useNavigate()
   const update = useUpdateItem()
@@ -52,7 +53,7 @@ export function TrackerRow({ item, today, steps = [], showStatus = true }: { ite
 
   return (
     <>
-      <Swipeable onRight={done ? undefined : toggle} onLongPress={open}>
+      <Swipeable onRight={done ? undefined : toggle} onLongPress={movable ? undefined : open}>
         <CheckItem
           title={item.title}
           lang="de"
