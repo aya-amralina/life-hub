@@ -13,7 +13,7 @@ import { InstallHint } from '@/features/settings/InstallHint'
 import { formatLongDate, todayBerlin, weekdayShort } from '@/lib/dates'
 import { isQueueSection, OPEN_WORK_STATUSES, queueLane, studyDeadlines, trackerSections, workSections, type SectionKey, type TrackerFilter } from '@/lib/rules/tracker'
 import { examQuestions } from '@/lib/rules/exams'
-import { isPlaced, queueMove } from '@/lib/rules/queue'
+import { queueMove } from '@/lib/rules/queue'
 import { AddForm } from './AddForm'
 import { ExamQuestion } from './ExamQuestion'
 import { TrackerRow } from './TrackerRow'
@@ -64,8 +64,6 @@ export function TrackerScreen() {
   const questions = filter === 'work' ? [] : examQuestions(items.data ?? [], today)
   const nothingDated = filter === 'work' ? sections.length === 0 : !sections.some((s) => s.key === 'late' || s.key === 'today' || s.key === 'week' || s.key === 'later')
 
-  // until the first move, one line says that rows can be moved
-  const hintAt = (items.data ?? []).some(isPlaced) ? undefined : sections.find((s) => isQueueSection(s.key) && isOpen(s.key) && s.items.length > 1)?.key
   const move = (list: Item[], from: number, to: number) => {
     const places = queueMove(list, from, to)
     if (places.length > 0) reorder.mutate(places.map(({ id, sort_order }) => ({ id, patch: { sort_order } })))
@@ -108,7 +106,6 @@ export function TrackerScreen() {
           {sections.map((s) => (
             <section key={s.key} aria-label={TITLE[s.key] ?? s.key} className="flex flex-col gap-2">
               <GroupHeader title={TITLE[s.key] ?? s.key} lang={isStatus(s.key) ? 'de' : undefined} count={s.items.length} open={isOpen(s.key)} onToggle={() => toggle(s.key)} />
-              {isOpen(s.key) && s.key === hintAt && <p className="m-0 text-cap text-ink2">Удерживай задачу и перетащи — так можно собрать свою очередь.</p>}
               {isOpen(s.key) &&
                 (isQueueSection(s.key) ? (
                   <SortableList items={s.items} lane={(i) => queueLane(s.key, i, today)} onMove={(from, to) => move(s.items, from, to)}>
