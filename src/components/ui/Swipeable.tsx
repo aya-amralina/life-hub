@@ -50,6 +50,11 @@ export function Swipeable({
   }
   const move = (e: PointerEvent) => {
     if (!start.current) return
+    if (e.buttons === 0) {
+      // the mouse was released outside the row: hovering back must not swipe it
+      start.current = null
+      return
+    }
     const x = e.clientX - start.current.x
     const y = e.clientY - start.current.y
     if (Math.abs(x) > 8 || Math.abs(y) > 8) clear()

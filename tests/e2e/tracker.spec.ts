@@ -227,3 +227,139 @@ test('напоминания: включить, пробное, выключит
     'delete_push_subscription {"endpoint":"https://push.example/1"}',
   ])
 })
+
+const QUEUE = (n = 4) => Array.from({ length: n }, (_, k) => ({ sphere: 'work', title: `Aufgabe ${k + 1}`, status: 'Offen', type: 'Aufgabe' }))
+const row = (page: Page, title: string) => page.getByText(title, { exact: true })
+const names = (...n: number[]) => n.map((k) => `Aufgabe ${k}`)
+
+/** A finger on the screen: real touch events, so scrolling and its cancelling work as on a phone. */
+async function finger(page: Page) {
+  const cdp = await page.context().newCDPSession(page)
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+  return {
+    down: (x: number, y: number) => send('touchStart', x, y),
+    async move(x: number, from: number, to: number, steps = 12) {
+      for (let k = 1; k <= steps; k++) {
+        await send('touchMove', x, from + ((to - from) * k) / steps)
+        await page.waitForTimeout(16)
+      }
+    },
+    up: () => send('touchEnd'),
+  }
+}
+const middle = async (page: Page, title: string) => {
+  const b = (await row(page, title).boundingBox())!
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+}
+
+test('своя очередь: удержать и перетащить пальцем; порядок остаётся после перезагрузки', async ({ page }) => {
+  const rows = await mockBackend(page, QUEUE())
+  await mockLogin(page)
+  await page.getByRole('tab', { name: 'Работа' }).click()
+  await expect(page.getByText(/^Удерживай задачу/)).toBeVisible()
+  const [a, c] = [await middle(page, 'Aufgabe 1'), await middle(page, 'Aufgabe 3')]
+  const touch = await finger(page)
+  await touch.down(a.x, a.y)
+  await page.waitForTimeout(450)
+  await touch.move(a.x, a.y, c.y + 10)
+  await touch.up()
+  await expect.poll(() => titles(page, 'Offen')).toEqual(names(2, 3, 1, 4))
+  await expect(page.getByRole('heading', { name: 'Дедлайны', level: 1 })).toBeVisible() // the card did not open
+  await expect(page.getByText(/^Удерживай задачу/)).toHaveCount(0)
+  await expect.poll(() => rows.map((r) => (r.sort_order as number) < 0)).toEqual([true, true, true, false])
+  expect(rows.map((r) => [r.due_date, r.status])).toEqual(Array(4).fill([null, 'Offen']))
+  await page.reload()
+  await expect.poll(() => titles(page, 'Offen')).toEqual(names(2, 3, 1, 4))
+  // taps still work
+  await row(page, 'Aufgabe 3').click()
+  await expect(page.getByLabel('Что сделать')).toHaveValue('Aufgabe 3')
+})
+
+test('своя очередь: без удержания палец листает; у края экрана список едет сам', async ({ page }) => {
+  await mockBackend(page, QUEUE(25))
+  await mockLogin(page)
+  await page.getByRole('tab', { name: 'Работа' }).click()
+  await expect(row(page, 'Aufgabe 5')).toBeVisible()
+  const start = await middle(page, 'Aufgabe 5')
+  const touch = await finger(page)
+  await touch.down(start.x, start.y)
+  await touch.move(start.x, start.y, start.y - 200)
+  await touch.up()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100)
+  expect((await titles(page, 'Offen'))[4]).toBe('Aufgabe 5')
+  await page.waitForTimeout(800) // a touch while the page still glides only stops it
+  await page.evaluate(() => window.scrollTo(0, 0))
+
+  const again = await middle(page, 'Aufgabe 1')
+  const height = page.viewportSize()!.height
+  await touch.down(again.x, again.y)
+  await page.waitForTimeout(450)
+  await touch.move(again.x, again.y, height - 10)
+  await expect.poll(() => page.evaluate(() => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 1), { timeout: 15_000 }).toBe(true)
+  await touch.up()
+  await expect.poll(async () => (await titles(page, 'Offen')).indexOf('Aufgabe 1')).toBeGreaterThan(20)
+})
+
+test('своя очередь: мышь, клавиатура, быстрые перестановки подряд', async ({ page }) => {
+  const rows = await mockBackend(page, QUEUE())
+  await mockLogin(page)
+  await page.getByRole('tab', { name: 'Работа' }).click()
+  await expect(row(page, 'Aufgabe 4')).toBeVisible()
+  const drag = async (from: string, to: string, past: number) => {
+    const [a, b] = [await middle(page, from), await middle(page, to)]
+    await page.mouse.move(a.x, a.y)
+    await page.mouse.down()
+    await page.mouse.move(a.x, b.y + past, { steps: 8 })
+    await page.mouse.up()
+  }
+  await drag('Aufgabe 4', 'Aufgabe 1', -10)
+  await drag('Aufgabe 3', 'Aufgabe 1', -10)
+  await expect.poll(() => titles(page, 'Offen')).toEqual(names(4, 3, 1, 2))
+  await expect(page.getByRole('heading', { name: 'Дедлайны', level: 1 })).toBeVisible()
+  const order = () => [...rows].sort((x, y) => (x.sort_order as number) - (y.sort_order as number)).map((r) => r.title)
+  await expect.poll(order).toEqual(names(4, 3, 1, 2))
+
+  // held for long, the others make room for exactly one row
+  const [top, last] = [await middle(page, 'Aufgabe 4'), await middle(page, 'Aufgabe 2')]
+  await page.mouse.move(last.x, last.y)
+  await page.mouse.down()
+  await page.mouse.move(last.x, top.y, { steps: 8 })
+  await page.waitForTimeout(700)
+  expect((await middle(page, 'Aufgabe 4')).y).toBeCloseTo(top.y + (last.y - top.y) / 3, 0)
+  await page.mouse.move(last.x, last.y, { steps: 4 })
+  await page.mouse.up()
+  await expect.poll(() => titles(page, 'Offen')).toEqual(names(4, 3, 1, 2))
+
+  await box(page, 'Aufgabe 1').focus()
+  await page.keyboard.press('Alt+ArrowUp')
+  await expect.poll(() => titles(page, 'Offen')).toEqual(names(4, 1, 3, 2))
+  await expect(box(page, 'Aufgabe 1')).toBeFocused()
+  await page.keyboard.press('Alt+ArrowUp')
+  await expect.poll(() => titles(page, 'Offen')).toEqual(names(1, 4, 3, 2))
+  await expect.poll(order).toEqual(names(1, 4, 3, 2))
+})
+
+test('своя очередь: отказ сервера возвращает порядок; свайп и «Без срока» работают', async ({ page }) => {
+  await mockBackend(page, [...QUEUE(3), { sphere: 'work', title: 'Warten', status: 'Geparkt', type: 'Aufgabe' }])
+  await mockLogin(page)
+  await page.getByRole('button', { name: /^Без срока/ }).click()
+  await expect(row(page, 'Aufgabe 1')).toBeVisible()
+  await page.route('**/rest/v1/items*', (route) =>
+    route.request().method() === 'PATCH' ? route.fulfill({ status: 400, json: { code: '23514', message: 'check violation', details: null, hint: null } }) : route.fallback(),
+  )
+  await box(page, 'Aufgabe 2').focus()
+  await page.keyboard.press('Alt+ArrowUp')
+  await expect(page.getByText(/^Не сохранилось/)).toBeVisible()
+  await expect.poll(() => titles(page, 'Без срока')).toEqual([...names(1, 2, 3), 'Warten'])
+  await page.unroute('**/rest/v1/items*')
+  await mockBackend(page, QUEUE(3))
+
+  // a sideways move is still «Готово»
+  const a = await middle(page, 'Aufgabe 1')
+  await page.mouse.move(a.x - 60, a.y)
+  await page.mouse.down()
+  await page.mouse.move(a.x + 80, a.y, { steps: 8 })
+  await page.mouse.up()
+  await expect(page.getByText('Готово', { exact: true })).toBeVisible()
+  await expect.poll(() => titles(page, 'Без срока')).not.toContain('Aufgabe 1')
+})

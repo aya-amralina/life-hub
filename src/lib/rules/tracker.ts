@@ -3,6 +3,7 @@ import { addDaysISO, daysBetween, formatWeekdayDate, todayBerlin, type ISODate }
 import { formatTime, plural } from '../format.js'
 import { BURNING_HORIZON_DAYS, countdown, isItemDone, isItemOpen, isUpcoming, type Chip, type ItemLike } from './items.js'
 import { withoutSatExams } from './exams.js'
+import { byQueue } from './queue.js'
 import { isWorkStalled } from './work.js'
 
 export type TrackerFilter = 'all' | 'work' | 'study'
@@ -173,9 +174,12 @@ function byDate(a: TrackerItem, b: TrackerItem): number {
   return trackedDate(a)!.localeCompare(trackedDate(b)!) || timeOf(a).localeCompare(timeOf(b)) || priorityRank(a) - priorityRank(b) || a.sort_order - b.sort_order
 }
 
-/** Without a date: what is in progress first, then by priority; waiting, blocked, parked and not started yet — last. */
+/** Waiting, blocked, parked and not started yet: the tail of «Без срока», also when the queue is set by hand. */
+const isIdle = (i: TrackerItem, today: ISODate) => isWorkStalled(i.status) || isUpcoming(i, today)
+
+/** Without a date: what is in progress first, then by priority; idle ones last. */
 function undatedRank(i: TrackerItem, today: ISODate): number {
-  if (isWorkStalled(i.status) || isUpcoming(i, today)) return 20
+  if (isIdle(i, today)) return 20
   return (i.status === 'In Arbeit' ? 0 : 10) + priorityRank(i)
 }
 
@@ -199,7 +203,9 @@ export function trackerSections<T extends TrackerItem>(items: readonly T[], filt
     { key: 'later', items: dated.filter((i) => inDays(i) > 7) },
     {
       key: 'undated',
-      items: open.filter((i) => trackedDate(i) === null).sort((a, b) => undatedRank(a, today) - undatedRank(b, today) || a.sort_order - b.sort_order),
+      items: open.filter((i) => trackedDate(i) === null).sort(
+        (a, b) => Number(isIdle(a, today)) - Number(isIdle(b, today)) || byQueue(a, b) || undatedRank(a, today) - undatedRank(b, today) || a.sort_order - b.sort_order,
+      ),
     },
     { key: 'old', items: dated.filter((i) => inDays(i) < -OLD_AFTER_DAYS).reverse() },
     { key: 'done', items: doneLately(list, today) },
@@ -223,7 +229,7 @@ function byDeadline(a: TrackerItem, b: TrackerItem): number {
 
 /**
  * Rule 44, work by status: first every open task with a deadline within SOON_DAYS or missed, whatever its status;
- * then the rest by status. Everything goes by the nearest deadline, only «Im Review» — by how long the task has been
+ * then the rest by status. Everything goes by the queue set by hand (rule 49), then by the nearest deadline; only «Im Review» — by how long the task has been
  * there, longest first. Done of the last days closes the list. Empty sections drop out.
  */
 export function workSections<T extends TrackerItem>(items: readonly T[], today: ISODate): Section<T>[] {
@@ -242,11 +248,21 @@ export function workSections<T extends TrackerItem>(items: readonly T[], today: 
       key: status,
       items: rest
         .filter((i) => statusOf(i) === status)
-        .sort(status === 'Im Review' ? (a, b) => Date.parse(statusSince(a)) - Date.parse(statusSince(b)) || byDeadline(a, b) : byDeadline),
+        .sort(status === 'Im Review' ? (a, b) => Date.parse(statusSince(a)) - Date.parse(statusSince(b)) || byDeadline(a, b) : (a, b) => byQueue(a, b) || byDeadline(a, b)),
     })),
     { key: 'done', items: doneLately(list, today) },
   ]
   return sections.filter((s) => s.items.length > 0)
+}
+
+/** Rule 49: where the order is up to the user — without a date and by status; dates and the review queue order themselves. */
+export function isQueueSection(key: SectionKey): boolean {
+  return key === 'undated' || (key !== 'Im Review' && (OPEN_WORK_STATUSES as readonly string[]).includes(key))
+}
+
+/** A row moves only among rows of its own lane: idle ones stay at the end of «Без срока». */
+export function queueLane(key: SectionKey, i: TrackerItem, today: ISODate): number {
+  return key === 'undated' && isIdle(i, today) ? 1 : 0
 }
 
 /** «в ревью 5 дней» — only when the base records it; a guess is good enough for the order, not for a number. */
