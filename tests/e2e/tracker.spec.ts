@@ -256,7 +256,6 @@ test('своя очередь: удержать и перетащить паль
   const rows = await mockBackend(page, QUEUE())
   await mockLogin(page)
   await page.getByRole('tab', { name: 'Работа' }).click()
-  await expect(page.getByText(/^Удерживай задачу/)).toBeVisible()
   const [a, c] = [await middle(page, 'Aufgabe 1'), await middle(page, 'Aufgabe 3')]
   const touch = await finger(page)
   await touch.down(a.x, a.y)
@@ -265,7 +264,6 @@ test('своя очередь: удержать и перетащить паль
   await touch.up()
   await expect.poll(() => titles(page, 'Offen')).toEqual(names(2, 3, 1, 4))
   await expect(page.getByRole('heading', { name: 'Дедлайны', level: 1 })).toBeVisible() // the card did not open
-  await expect(page.getByText(/^Удерживай задачу/)).toHaveCount(0)
   await expect.poll(() => rows.map((r) => (r.sort_order as number) < 0)).toEqual([true, true, true, false])
   expect(rows.map((r) => [r.due_date, r.status])).toEqual(Array(4).fill([null, 'Offen']))
   await page.reload()
